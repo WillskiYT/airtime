@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Airtime</title>
+<style>
+/*FONTS*/
+:root{--me:#b8ff1f;--foe:#ff2e63;--hot:#ffb45e;--ink:#05040c;--text:#e9e6fb;--dim:#a49dcb}
+*{box-sizing:border-box}[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--ink);color:var(--text);font:500 18px/1.45 "Barlow Semi Condensed",sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+.playing #c{cursor:none}
+#menu{position:fixed;inset:0;display:flex;align-items:center;padding:clamp(20px,6vw,96px);overflow:auto}
+#menu.side{background:linear-gradient(90deg,#05040cf0,#05040cb0 34%,#05040c00 66%)}
+#menu.mid{justify-content:center;background:#05040cb8;text-align:center}
+section{width:min(380px,100%);margin:auto 0}
+h1,h2{font-family:"Tilt Neon",sans-serif;font-weight:400;margin:0;text-wrap:balance}
+h1{font-size:clamp(64px,9vw,118px);line-height:.95;color:#fff3df;text-shadow:0 0 6px #ffb45e,0 0 26px #ff7a18,0 0 70px #ff5a0066;margin-left:-4px}
+h2{font-size:46px;line-height:1.05;margin-bottom:10px}
+p{margin:12px 0;color:var(--dim)}
+.list{display:grid;gap:10px;margin-top:26px}
+button{font:600 21px/1 "Barlow Semi Condensed",sans-serif;color:var(--text);background:#120e2499;border:2px solid #4a4180;border-radius:10px;padding:15px 20px;text-align:left;cursor:pointer;transition:border-color .12s,color .12s,box-shadow .12s}
+.mid button{text-align:center}
+button:hover,button:focus-visible{border-color:var(--me);color:var(--me);box-shadow:0 0 18px #b8ff1f40;outline:none}
+.list:hover button:not(.q):not(:hover):focus-visible{border-color:#4a4180;color:var(--text);box-shadow:none}
+button:disabled{opacity:.5;cursor:default}
+button.q{background:none;border-color:transparent;color:var(--dim);font-size:18px;padding:10px 20px}
+button.q:hover,button.q:focus-visible{color:var(--text);border-color:#4a4180;box-shadow:none}
+button small{float:right;font:500 16px/21px "Barlow Semi Condensed";color:var(--dim)}
+#code{font:400 74px/1 "Tilt Neon";color:var(--me);text-shadow:0 0 22px #b8ff1f80;letter-spacing:.08em;margin:18px 0 6px;user-select:text}
+input{width:100%;font:400 50px/1 "Tilt Neon";letter-spacing:.1em;text-transform:uppercase;color:var(--me);background:#0b0818;border:2px solid #4a4180;border-radius:10px;padding:12px 16px}
+input:focus{outline:none;border-color:var(--me)}input::placeholder{color:#4a4180}
+.me{color:var(--me)}.foe{color:var(--foe)}h2.me{text-shadow:0 0 24px #b8ff1f88}h2.foe{text-shadow:0 0 24px #ff2e6388}
+#p-over h2{font-size:84px}#os{font:600 44px/1 "Barlow Semi Condensed";color:var(--text);font-variant-numeric:tabular-nums}
+#say{position:fixed;left:0;right:0;top:44%;text-align:center;font:400 clamp(70px,13vw,170px)/1 "Tilt Neon";color:#fff3df;text-shadow:0 0 30px #ff7a18;pointer-events:none;opacity:0}
+#say.me{color:var(--me);text-shadow:0 0 34px #b8ff1f}#say.foe{color:#ff6b90;text-shadow:0 0 34px var(--foe)}
+#say.go{animation:pop .9s cubic-bezier(.2,1.4,.4,1) both}
+@keyframes pop{0%{opacity:0;transform:scale(1.7)}18%{opacity:1;transform:none}70%{opacity:1}100%{opacity:0;transform:scale(.96)}}
+#bar{position:fixed;right:14px;bottom:10px;display:flex;align-items:center;gap:2px}
+#bar button{font-size:16px;padding:9px 12px}.playing #bar button{visibility:hidden}
+#ping{color:var(--dim);font-size:15px;font-variant-numeric:tabular-nums}
+#tip{position:fixed;left:0;right:0;bottom:16px;text-align:center;color:var(--text);pointer-events:none}
+#tip{bottom:auto;top:16px}#call,#how{position:fixed;pointer-events:none;text-align:center;width:27vw;top:71vh;text-wrap:balance}#call{right:4vw;font:400 clamp(26px,3.4vw,46px)/1.1 'Tilt Neon';color:#fff3df;text-shadow:0 0 18px #05040c,0 0 6px #05040c}#how{left:4vw;font-size:clamp(17px,1.7vw,22px);color:#fff;text-shadow:0 0 10px #05040c,0 0 4px #05040c}
+.row{display:flex;gap:8px}.row button{flex:1;padding:14px 0;text-align:center}button[aria-pressed=true]:not(.q){border-color:var(--me);color:var(--me)}button.go{background:#b8ff1f22}#lc{color:var(--me);font:400 26px 'Tilt Neon';letter-spacing:.08em;margin-left:6px;user-select:text}#p-asked h2{color:var(--me)}
+#phud{position:fixed;inset:0;pointer-events:none}.pt{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;padding:16px 20px}
+.pc{--k:var(--me);min-width:210px;padding:10px 16px 12px;background:#080612f2;border:2px solid #4a4180;border-radius:10px;opacity:.85}#pfo{--k:var(--foe);text-align:right}.pc.on{border-color:var(--k);opacity:1}.pc b{display:block;color:var(--k);font-weight:600;font-size:22px;line-height:1.2}
+.pc span{display:flex;gap:5px;margin-top:6px;height:20px}#pfo span{justify-content:flex-end}.pc i{width:19px;height:19px;border-radius:50%;background:var(--c);box-shadow:inset 0 0 0 1px #ffffff55}.pc i.st{background:linear-gradient(#f4f1e6 24%,var(--c) 24% 76%,#f4f1e6 76%)}.pc i.bk{box-shadow:inset 0 0 0 2px #e9e6fb}.pc i.gone{opacity:.16}.pc em{font-style:normal;color:var(--dim);font-size:16px;line-height:20px}
+#pmsg{flex:1;text-align:center;padding-top:12px;font-size:20px;color:#fff3df;text-shadow:0 0 8px #05040c;text-wrap:balance}
+#pow{position:absolute;right:26px;top:50%;height:34vh;width:16px;margin-top:-17vh;border:2px solid #4a4180;border-radius:10px;background:#080612d9;overflow:hidden}#pow i{position:absolute;top:0;left:0;right:0;background:linear-gradient(var(--me),var(--hot),var(--foe));background-size:100% 34vh}
+.ps{position:absolute;left:24px;bottom:22px;text-align:center;color:var(--dim)}.ps small{font-size:16px}#spin{pointer-events:auto;position:relative;width:84px;height:84px;border-radius:50%;background:radial-gradient(circle at 36% 30%,#fff,#d9d4e6 60%,#9d96b8);cursor:pointer;touch-action:none}#spin i{position:absolute;left:35px;top:35px;width:14px;height:14px;border-radius:50%;background:var(--foe);pointer-events:none}
+#pview{pointer-events:auto;position:absolute;left:128px;bottom:30px;font-size:16px;padding:10px 14px}#pview small{margin-left:8px;line-height:16px}#phow{position:absolute;left:0;right:0;bottom:26px;text-align:center;font-size:20px;text-shadow:0 0 8px #05040c}
+#thud{position:fixed;inset:0;pointer-events:none;text-align:center;text-shadow:0 0 10px #05040c,0 0 4px #05040c}#tmsg{position:absolute;left:0;right:0;top:33vh;font-size:24px;color:#fff3df}#thow{position:absolute;left:0;right:0;bottom:22px;font-size:20px}
+#fade{position:fixed;inset:0;background:var(--ink);opacity:0;pointer-events:none}#fade.go{animation:fd .7s both}@keyframes fd{0%,35%{opacity:1}100%{opacity:0}}
+#nogl{position:fixed;inset:0;display:grid;place-content:center;text-align:center;padding:24px}
+@media(prefers-reduced-motion:reduce){#say.go{animation-name:popc}}@keyframes popc{0%,100%{opacity:0}15%,75%{opacity:1}}
+</style></head><body>
+<canvas id="c"></canvas><div id="say" aria-live="polite"></div>
+<div id="phud" hidden><div class="pt"><div id="pme" class="pc"><b></b><span></span></div><div id="pmsg" role="status"></div><div id="pfo" class="pc"><b></b><span></span></div></div><div id="pow" aria-hidden="true"><i></i></div><div class="ps"><div id="spin" title="Where the cue hits the white. Double-click to centre"><i></i></div><small>Spin</small></div><button id="pview">Change view <small>V</small></button><div id="phow"></div></div><div id="thud" hidden><div id="tmsg" role="status"></div><div id="thow"></div></div><div id="fade"></div>
+<div id="tip" hidden>Click to lock your mouse to the game</div><div id="call" hidden></div><div id="how" hidden>Hold the button and flick the dart at the board. Harder goes higher</div>
+<div id="menu" class="side">
+ <section id="p-main"><h1>Airtime</h1><p>Air hockey, darts, pool and table tennis, after hours.</p><div class="list"><button id="b-ai" data-f>Play the computer</button><button id="b-on">Play a mate online</button></div><p>Esc pauses, M mutes.</p></section>
+ <section id="p-pick" hidden><h2>Pick a game</h2><div class="list"><button id="k-h" data-f>Air hockey <small>move your mouse</small></button><button id="k-d">Darts <small>101</small></button><button id="k-p">Pool <small>8-ball</small></button><button id="k-t">Table tennis <small>swing to hit</small></button><button class="q" data-back="main">Back</button></div></section>
+ <section id="p-lobby" hidden><h2>Your room</h2><p>Code <b id="lc"></b><br><span id="lt"></span></p><p id="ln" role="status"></p><div class="list"><button id="l-h" data-f>Air hockey</button><button id="l-d">Darts</button><button id="l-p">Pool</button><button id="l-t">Table tennis</button><button id="l-x" class="q" hidden>Cancel request</button><button class="q" data-back="menu">Leave room</button></div></section>
+ <section id="p-asked" hidden><p>They want to play</p><h2 id="aq"></h2><div class="list"><button id="a-yes" data-f>Play</button><button id="a-no">Not now</button></div></section>
+ <section id="p-level" hidden><h2>Pick a difficulty</h2><div class="list"><button data-l="easy">Easy <small>slow hands</small></button><button data-l="medium">Medium <small>a fair fight</small></button><button data-l="hard">Hard <small>rarely misses</small></button><button data-l="cooked">Cooked <small>you are</small></button><button class="q" data-back="pick">Back</button></div></section>
+ <section id="p-online" hidden><h2>Play a mate</h2><p>You both need this game open. One of you makes a room, the other types in the code.</p><div class="list"><button id="b-host" data-f>Make a room</button><button id="b-join">Join with a code</button><button class="q" data-back="main">Back</button></div></section>
+ <section id="p-host" hidden><h2>Your room code</h2><div id="code">·····</div><p id="hs" role="status"></p><div class="list"><button id="copy" hidden>Copy code</button><button class="q" data-back="online" data-f>Cancel</button></div></section>
+ <section id="p-join" hidden><h2>Join a room</h2><form id="jf"><p><label for="ji">Room code</label></p><input id="ji" data-f maxlength="5" autocomplete="off" spellcheck="false" placeholder="ABC23"><p id="js" role="status"></p><div class="list"><button id="jgo">Join</button><button type="button" class="q" data-back="online">Back</button></div></form></section>
+ <section id="p-pause" hidden><h2 id="ph">Paused</h2><p id="pn"></p><div class="list"><button id="resume" data-f>Keep playing</button><button id="stop" hidden>End match, stay in room</button><button data-back="menu" id="pq">Quit to menu</button></div></section>
+ <section id="p-over" hidden><h2 id="ot"></h2><div id="os"></div><p id="of"></p><p id="on" role="status"></p><div class="list"><button id="again" data-f>Play again</button><button id="toroom" hidden>Back to the room</button><button data-back="menu" id="tomenu">Main menu</button></div></section>
+ <section id="p-left" hidden><h2>They left</h2><p>The other player left the room, or couldn't get back in.</p><div class="list"><button data-back="main" data-f>Back to menu</button></div></section>
+</div>
+<div id="bar"><span id="ping"></span><button id="mute" class="q" aria-pressed="false">Sound on</button><button id="full" class="q">Fullscreen</button></div>
+<div id="nogl" hidden><h2>3D isn't available</h2><p>This browser has WebGL turned off. Turn on hardware acceleration, or try Chrome, Edge or Firefox.</p></div>
+<script>/*JS*/</script></body></html>
