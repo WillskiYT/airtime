@@ -1,0 +1,16 @@
+{
+  "name": "holo-harbor",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "demo": "node build.mjs --demo",
+    "test": "node --test \"test/*.test.mjs\""
+  },
+  "dependencies": {
+    "@fontsource/red-hat-text": "5.2.8",
+    "@fontsource/unbounded": "5.2.8",
+    "esbuild": "0.28.2",
+    "three": "0.170.0"
+  }
+}

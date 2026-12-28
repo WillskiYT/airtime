@@ -1,0 +1,67 @@
+// Icons drawn for Holo Harbor on a 24-unit grid: thin line drawings. The filled shape (class "b") is for small solid uses.
+const both = (d) => `<path class="b" d="${d}"/><path d="${d}"/>`;
+const rect = (x, y, w, h, r) => { const a = `x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}"`; return `<rect class="b" ${a}/><rect ${a}/>`; };
+const disc = (x, y, r) => `<circle class="b" cx="${x}" cy="${y}" r="${r}"/><circle cx="${x}" cy="${y}" r="${r}"/>`;
+const I = {
+  orders: both('M4 10l2.2-4.6A2.5 2.5 0 0 1 8.4 4h7.2a2.5 2.5 0 0 1 2.2 1.4L20 10v8a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3z') + '<path d="M4 10h16M12 12.5v5M9.7 15.5l2.3 2.2 2.3-2.2"/>',
+  furniture: '<path class="b" d="M7 6h4v4H7zM13 13h4.500v4H13z"/><path d="M4 3v18M20 3v18M4 10h16M4 17h16M7 10V6h4v4M13 17v-4h4.500v4"/>',
+  prices: both('M13 4h5.500A1.500 1.500 0 0 1 20 5.500V11l-8 8.600a1.500 1.500 0 0 1-2.200 0L4.400 14.200a1.500 1.500 0 0 1 0-2.200z') + '<circle cx="16" cy="8" r="1.300"/>',
+  licences: rect(3, 6, 18, 13, 3) + '<circle cx="8.500" cy="12" r="2.200"/><path d="M13.500 10.500H18M13.500 14.500h3M7 6V3.500h10V6"/>',
+  shop: rect(3, 11, 9, 9, 2.5) + '<rect x="12" y="11" width="9" height="9" rx="2.500"/><path d="M12 11V6.500A2.500 2.500 0 0 1 14.500 4h1M18.500 4h.500A2 2 0 0 1 21 6v.500M21 9v2M6 15.500h3"/>',
+  crew: disc(12, 8, 4) + '<path d="M4.500 20.500c.600-4.500 3.300-6.500 7.500-6.500s6.900 2 7.500 6.500"/>',
+  events: '<ellipse class="b" cx="12" cy="13" rx="9" ry="3.500"/><ellipse cx="12" cy="13" rx="9" ry="3.500"/><path d="M12 16.500V21M8.500 21h7M8.500 6.500L12 3l3.500 3.500L12 9.500z"/>',
+  contracts: both('M15 21H7a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v11z') + '<path d="M15 21v-3a1 1 0 0 1 1-1h3M9 4V2.500h6V4M8.500 9.500h7M8.500 13h4"/>',
+  grading: rect(5, 2.5, 14, 19, 3) + '<rect x="8" y="9" width="8" height="9.500" rx="1.500"/><path d="M8.500 5.800H11M14 5.800h1.500"/>',
+  market: '<path class="b" d="M3 19l5.500-6.500 4 3L20 7v12z"/><path d="M3 18l5.500-6 4 3L20 7M15.500 6.500H20V11M3 21.500h18"/>',
+  goals: both('M6 4.500h12l-3 4 3 4H6z') + '<path d="M6 21.500V3M3.500 21.500h5"/>',
+  bills: both('M5 3h14v18l-2.300-1.800L14.300 21 12 19.200 9.700 21l-2.400-1.800L5 21z') + '<path d="M9 8h6M9 12h6"/>',
+  money: disc(12, 12, 9) + '<circle cx="12" cy="12" r="4.500"/><path d="M12 3v2.500M12 18.500V21M3 12h2.500M18.500 12H21"/>',
+  clock: disc(12, 12, 9) + '<path d="M12 7v5.300l3.300 2"/>',
+  ship: both('M3 13c3-6 9-8 18-7-1 8-6 12-13 12z') + '<circle cx="14" cy="11" r="1.800"/><path d="M4.500 18.500l-2 2M8.500 20.500l-1 1"/>',
+  lock: rect(5, 10.5, 14, 10, 3) + '<path d="M8 10.500V8a4 4 0 0 1 8 0v2.500M12 14.500v2"/>',
+  check: '<path d="M4.500 12.800l4.700 4.700L19.500 7"/>', cross: '<path d="M6 6l12 12M18 6L6 18"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>', minus: '<path d="M5 12h14"/>',
+  left: '<path d="M14.500 5.500L8 12l6.500 6.500"/>', right: '<path d="M9.500 5.500L16 12l-6.500 6.500"/>',
+  up: '<path d="M12 19V6M6.500 11L12 5.500l5.500 5.500"/>', down: '<path d="M12 5v13M6.500 13l5.500 5.500 5.500-5.500"/>', flat: '<path d="M5 12h14"/>',
+  search: disc(10.5, 10.5, 6) + '<path d="M15 15l5.500 5.500"/>',
+  star: both('M12 3l2.600 6.200 6.400.500-4.900 4.200 1.500 6.500L12 17l-5.600 3.400 1.500-6.500L3 9.700l6.400-.500z'),
+  warn: both('M12 3.500L21.500 20h-19z') + '<path d="M12 10v4.500M12 17.200v.100"/>',
+  info: disc(12, 12, 9) + '<path d="M12 11v5.500M12 7.700v.100"/>',
+  people: disc(9, 8, 4) + '<path d="M2.500 20c.500-4 3-6 6.500-6s6 2 6.500 6M15.500 4.500a3.700 3.700 0 0 1 0 7M18 14.500c2 .800 3.200 2.600 3.500 5.500"/>',
+  hand: both('M4 13h16v5a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3z') + '<path d="M8 13V6.500A1.500 1.500 0 0 1 9.500 5h5A1.500 1.500 0 0 1 16 6.500V13"/>',
+  dust: disc(9, 14, 5) + '<circle cx="17" cy="8" r="2.500"/><path d="M17.500 17.500v.100M20.500 13.500v.100M10 5v.100M4.500 6.500v.100"/>',
+  card: rect(6, 3, 12, 18, 2.5) + '<circle cx="12" cy="10" r="2.800"/><path d="M9 17h6"/>',
+  pack: both('M6 3l2 1.500L10 3l2 1.500L14 3l2 1.500L18 3v17.500l-2-1-2 1-2-1-2 1-2-1-2 1z') + '<path d="M6 7.500h12M12 11l2.500 2.500L12 16l-2.500-2.500z"/>',
+  menu: '<path d="M4 7h16M4 12h10M4 17h13"/>',
+  save: both('M4 14v4a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-4z') + '<path d="M12 3v8M8.500 8L12 11.500 15.500 8"/>',
+  gear: disc(12, 12, 6) + '<circle cx="12" cy="12" r="2"/><path d="M12 2.500V6M12 18v3.500M2.500 12H6M18 12h3.500M5.300 5.300l2.500 2.500M16.200 16.200l2.500 2.500M18.700 5.300l-2.500 2.500M7.800 16.200l-2.500 2.500"/>',
+  copy: rect(8, 8, 12, 13, 2.5) + '<path d="M16 5.500A2.500 2.500 0 0 0 13.500 3h-7A2.500 2.500 0 0 0 4 5.500v8a2.500 2.500 0 0 0 1.500 2.300"/>',
+  play: both('M7 4.500l12 7.500-12 7.500z'),
+  bin: both('M6 7l1 13a1.500 1.500 0 0 0 1.500 1.500h7A1.500 1.500 0 0 0 17 20l1-13z') + '<path d="M4 7h16M9 7V4h6v3M10.500 11.500v5.500M13.500 11.500v5.500"/>',
+  tap: rect(3, 9, 12, 12, 3) + '<path d="M7 16.500h4M13.500 3.500a7 7 0 0 1 7 7M13.500 7a3.500 3.500 0 0 1 3.500 3.500"/>',
+  chips: '<ellipse class="b" cx="12" cy="7" rx="7.500" ry="3.500"/><ellipse cx="12" cy="7" rx="7.500" ry="3.500"/><path d="M4.500 7v5c0 2 3.300 3.500 7.500 3.500s7.500-1.500 7.500-3.500V7M4.500 12v5c0 2 3.300 3.500 7.500 3.500s7.500-1.500 7.500-3.500v-5"/>',
+  book: both('M19 17V5a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v14.500A2.500 2.500 0 0 0 7.500 22H19') + '<path d="M19 17H7.500A2.500 2.500 0 0 0 5 19.500M9 7.500h6"/>',
+  door: rect(6, 3, 12, 18, 0) + '<path d="M3.500 21h17M14.500 11.500v1.500"/>',
+  bolt: both('M13 3L5 13.500h6L10 21l9-11h-6z'),
+  swap: '<path d="M4 8.500h14M14 4.500l4 4-4 4M20 15.500H6M10 11.500l-4 4 4 4"/>',
+  bot: rect(4, 3, 16, 18, 1) + '<path d="M7 7h10v5H7zM7 16h3M14 16h3"/>',
+  bell: both('M6 16v-5a6 6 0 0 1 12 0v5l1.500 2h-15z') + '<path d="M10 21h4M12 5V3"/>',
+  loupe: disc(10, 10, 6.5) + '<path d="M14.800 14.800L20.500 20.500M7.500 10a2.500 2.500 0 0 1 2.500-2.500"/>',
+  fuse: '<path class="b" d="M8 13h8l-1 7H9z"/><path d="M4 4l5 6M12 3v7M20 4l-5 6M8 13h8M9 13v5a3 3 0 0 0 6 0v-5"/>',
+  duel: '<path class="b" d="M4 4h6v9H4zM14 11h6v9h-6z"/><path d="M4 4h6v9H4zM14 11h6v9h-6zM14 4.500l4 0M16.500 2.500l2 2-2 2M10 19.500H6M7.500 17.500l-2 2 2 2"/>',
+  mouseL: '<path class="s" d="M12 3v7H6V9a6 6 0 0 1 6-6z"/><rect x="6" y="3" width="12" height="18" rx="6"/><path d="M12 3v7M6 10h12"/>',
+  wheel: '<rect x="6" y="3" width="12" height="18" rx="6"/><path class="s" d="M10.500 6h3v6h-3z"/><path d="M20.500 8.500V5m-1.500 1.500L20.500 5 22 6.500M20.500 15.500V19m-1.500-1.500l1.500 1.500 1.500-1.500"/>',
+  mouseR: '<path class="s" d="M12 3v7h6V9a6 6 0 0 0-6-6z"/><rect x="6" y="3" width="12" height="18" rx="6"/><path d="M12 3v7M6 10h12"/>',
+};
+// Element marks: one bold silhouette each, so an element can be told apart without its colour.
+const E = {
+  flare: '<path d="M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 1.500-4.500 2.500-6 .700 1.600 1.400 2.300 2.300 2.600C10.500 7.500 11 4.500 12 2z"/>',
+  frost: '<path d="M12 2l3.500 6.500L22 12l-6.500 3.500L12 22l-3.500-6.500L2 12l6.500-3.500z"/>',
+  void: '<path d="M16.500 3.500A9.500 9.500 0 1 0 20.500 16 7.500 7.500 0 0 1 16.500 3.500z"/>',
+  bloom: '<path d="M12 12c-5-1-7-4-7-9 5 0 7 3 7 9zM12 12c5-1 7-4 7-9-5 0-7 3-7 9zM11 12h2v10h-2z"/>',
+  pulse: '<path d="M2 10.500h5L10 3l4.500 14L17 10.500h5v3h-3L14.500 22 10 9.500l-1.500 4H2z"/>',
+  ore: '<path d="M7 3h10l5 8-10 11L2 11z"/>',
+};
+export const icon = (name, size = 1.25) => `<svg class="ic" style="width:${size}em;height:${size}em" viewBox="0 0 24 24" aria-hidden="true">${I[name] || I.info}</svg>`;
+export const elementMark = (id, size = 1) => `<svg class="em" style="width:${size}em;height:${size}em" viewBox="0 0 24 24" aria-hidden="true">${E[id] || ''}</svg>`;
+export const hasIcon = (n) => n in I;
