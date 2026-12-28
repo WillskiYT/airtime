@@ -14,7 +14,7 @@ export function createPlayer({canvas, state, sim, bus, world, ui, audio, setting
   const cam = world.camera, ray = new THREE.Raycaster(), centre = new THREE.Vector2(0, 0), mouse = new THREE.Vector2();
   const down = new Set();
   const me = {x: L.SPAWN.x, z: L.SPAWN.z, yaw: L.SPAWN.yaw, pitch: 0, vx: 0, vz: 0, bob: 0, mode: 'walk', hand: null, frozen: false};
-  let boxes = null, context = null, hit = null, placing = null, counterUid = null, camBlend = 1, repeat = null, charge = null, drag = null, stepAt = 0;
+  let boxes = null, context = null, hit = null, placing = null, counterUid = null, camBlend = 1, repeat = null, charge = null, drag = null, stepAt = 0, since = 0;
   const from = {p: new THREE.Vector3(), q: new THREE.Quaternion()};
   const register = createRegister({sim, audio, toast: (t, tone) => ui.toast(t, tone)});
   let station = null;
@@ -23,6 +23,8 @@ export function createPlayer({canvas, state, sim, bus, world, ui, audio, setting
   bus.on('module', () => {                                            // moving to a new station can remove the floor under you
     if (!L.zoneAt(state, me.x, me.z)) Object.assign(me, {x: L.SPAWN.x, z: L.SPAWN.z, yaw: L.SPAWN.yaw, pitch: 0, vx: 0, vz: 0});
   });
+
+  bus.on('friend:refused', ({command}) => { if (command === 'manCounter' && me.mode === 'counter') leaveCounter(); });
 
   const say = (r) => { if (r && !r.ok && r.reason) { ui.toast(r.reason, 'warn'); audio.play('deny'); } return r; };
   const free = () => !me.frozen && !ui.blocking() && me.mode !== 'counter' && me.mode !== 'station';
@@ -35,7 +37,7 @@ export function createPlayer({canvas, state, sim, bus, world, ui, audio, setting
 
   const cartonOf = (uid) => state.cartons.find((c) => c.uid === uid);
   const furnOf = (uid) => state.furniture.find((f) => f.uid === uid);
-  const held = () => (me.hand?.type === 'carton' ? cartonOf(me.hand.uid) : null);
+  const held = () => { const c = me.hand?.type === 'carton' ? cartonOf(me.hand.uid) : null; return c && sim.holds(c) ? c : null; };
   const cartonName = (c) => (c.kind === 'furniture' ? FURN[c.furn].name : PRODUCT[c.product].name);
   const dropPoint = () => {
     const d = 0.95, p = L.pushOut(solids(), me.x - Math.sin(me.yaw) * d, me.z - Math.cos(me.yaw) * d, 0.3);
@@ -103,7 +105,7 @@ export function createPlayer({canvas, state, sim, bus, world, ui, audio, setting
     if (!p.ok) return say({ok: false, reason: p.reason});
     const r = say(p.cartonUid ? sim.place(p.cartonUid, p.x, p.z, p.rot) : sim.move(p.uid, p.x, p.z, p.rot));
     if (!r.ok) return;
-    if (p.cartonUid && held()?.uid === p.cartonUid || !held()) setHand(null);
+    if (!r.pending && (p.cartonUid && held()?.uid === p.cartonUid || !held())) setHand(null);      // in a friend's shop the kit goes once the host agrees
     audio.play('place');
     stopPlacing();
   }
@@ -113,10 +115,16 @@ export function createPlayer({canvas, state, sim, bus, world, ui, audio, setting
     if (me.hand) return ui.toast('Put down what you are holding first', 'warn');
     if (!say(sim.manCounter(uid, 'player')).ok) return;
     from.p.copy(cam.position); from.q.copy(cam.quaternion);
-    counterUid = uid; me.mode = 'counter'; camBlend = 0; register.open(uid);
+    counterUid = uid; since = 0; me.mode = 'counter'; camBlend = 0; register.open(uid);
     down.clear(); unlock();
     ui.openCounter(uid);
     ui.prompt(null);
+  }
+  // While we stood there doing nothing, someone else may have taken over the till.
+  function relieved(dt) {
+    const op = sim.runtime.counters[counterUid]?.operator;
+    if ((since += dt) > 3 && op && op !== sim.me()) { ui.toast('Someone took over the counter', 'info'); leaveCounter(); return true; }
+    return false;
   }
   function leaveCounter() {
     if (me.mode !== 'counter') return;
@@ -398,7 +406,7 @@ export function createPlayer({canvas, state, sim, bus, world, ui, audio, setting
     if (me.mode === 'counter' || me.mode === 'station') {
       const atCounter = me.mode === 'counter', v = atCounter ? world.counterView(counterUid) : world.fixtureView?.(station);
       if (!v) { if (atCounter) leaveCounter(); else leaveStation(); return; }
-      if (atCounter) { register.sync(); world.setRegister?.(register.view()); }
+      if (atCounter) { register.sync(); world.setRegister?.(register.view()); if (relieved(dt)) return; }
       camBlend = Math.min(1, camBlend + dt * 3.2);
       const e = camBlend * camBlend * (3 - 2 * camBlend), m = new THREE.Matrix4().lookAt(v.position, v.target, cam.up);
       cam.position.lerpVectors(from.p, v.position, e);
@@ -412,6 +420,7 @@ export function createPlayer({canvas, state, sim, bus, world, ui, audio, setting
     cam.updateMatrixWorld();
 
     if (me.hand?.type === 'carton' && !held()) setHand(null);        // recycled or used up elsewhere
+    if (sim.remote && !me.hand) { const c = state.cartons.find(sim.holds); if (c) setHand({type: 'carton', uid: c.uid}); }      // the host knows best what we carry
     if (!free()) { ui.prompt(null); world.highlight(null); return; }
 
     if (me.mode === 'place') {
@@ -446,8 +455,15 @@ export function createPlayer({canvas, state, sim, bus, world, ui, audio, setting
     me.cleaning = me.hand?.type === 'vac' && !!repeat;
   }
 
+  // Where others see me, and what I seem to be doing.
+  function pose() {
+    const f = me.mode === 'counter' && furnOf(counterUid);
+    if (f) { const p = L.localToWorld(f, 0, -0.78); return {x: p.x, z: p.z, h: f.rot * L.TURN, a: 'scan'}; }
+    return {x: me.x, z: me.z, h: Math.atan2(Math.sin(me.yaw + Math.PI), Math.cos(me.yaw + Math.PI)), a: held() ? 'carry' : me.cleaning ? 'clean' : 'idle'};
+  }
+
   return {
-    me, update, lock, unlock, resume, leaveCounter, enterStation, leaveStation, register, startPlacing, drop,
+    me, update, pose, held, lock, unlock, resume, leaveCounter, enterStation, leaveStation, register, startPlacing, drop,
     get counter() { return counterUid; },
     freeze(v) { me.frozen = v; down.clear(); repeat = null; if (v) { unlock(); ui.prompt(null); ui.held(null); world.highlight(null); } },
     dispose() { for (const [t, n, f] of listeners) t.removeEventListener(n, f); },

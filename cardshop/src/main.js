@@ -12,8 +12,12 @@ import {preload} from './world/assets.js';
 import {createUI} from './ui/index.js';
 import {createAudio} from './audio/index.js';
 import {createDuelScreen} from './duel/screen.js';
+import {createHost} from './net/host.js';
+import {createGuest, enter} from './net/guest.js';
+import {openRoom, joinRoom, readCode} from './net/link.js';
+import {store} from './core/state.js';
 
-const AUTOSAVE = 'auto', AUTOSAVE_SECONDS = 90, MAX_DT = 0.05;
+const AUTOSAVE = 'auto', AUTOSAVE_SECONDS = 90, MAX_DT = 0.05, CATCH_UP = 5;
 const art = {drawCard, cardBack, packArt, cardAtlas, makeCardMesh, setMark};
 const canvas = document.getElementById('stage'), root = document.getElementById('ui');
 const settings = loadSettings();
@@ -24,14 +28,15 @@ function makeRenderer() {
   return r;
 }
 
-function startGame(state, slot, renderer) {
+// joined: set when this is a friend's shop. Its host owns the save and the clock; see src/net.
+function startGame(state, slot, renderer, joined = null) {
   const bus = createBus(), rng = createRng(state.rngState), audio = createAudio({bus, settings});
-  const sim = createSim({state, bus, rng, cards});
+  const sim = createSim({state, bus, rng, cards, me: joined?.id ?? null});
   const world = createWorld({renderer, state, sim, bus, cards: art, settings});
   const opening = new PackOpening({renderer, bus, settings});
   let player = null, busy = false, sinceSave = 0, over = false;
 
-  const save = (to = slot) => { state.rngState = rng.state; const ok = saveGame(state, to); if (ok && to !== AUTOSAVE) bus.emit('save'); return ok; };
+  const save = (to = slot) => { if (joined) return true; state.rngState = rng.state; const ok = saveGame(state, to); if (ok && to !== AUTOSAVE) bus.emit('save'); return ok; };
   const refOf = (ref) => cards.cardInfo(ref.key);
 
   // Keep ripping from the same carton or shelf until it runs out or the player stops.
@@ -40,14 +45,13 @@ function startGame(state, slot, renderer) {
     busy = true; player.freeze(true); ui.crosshair(false);
     try {
       for (;;) {
-        const r = sim.ripFrom(source);
+        const r = await sim.ripFrom(source);                          // in a friend's shop the host rolls the pack
         if (!r.ok) { ui.toast(r.reason, 'warn'); break; }
-        const left = source.carton ? state.cartons.find((c) => c.uid === source.carton)?.qty ?? 0
-          : state.furniture.find((f) => f.uid === source.furn)?.slots[source.slot]?.qty ?? 0;
+        const left = r.left;
         const next = await opening.open({...r, packsLeft: left});
         if (next === 'all' && left) {
-          let many = source.carton ? sim.ripCarton(source.carton, left) : {ok: true, productId: r.productId, packs: []};
-          if (!source.carton) for (let i = 0; i < left; i++) { const one = sim.ripFrom(source); if (!one.ok) break; many.packs.push(one); }
+          const many = source.carton ? await sim.ripCarton(source.carton, left)
+            : {ok: true, productId: r.productId, packs: (await Promise.all(Array.from({length: left}, () => sim.ripFrom(source)))).filter((one) => one.ok)};
           if (many.ok && many.packs.length) await opening.openMany(many); else ui.toast(many.reason || 'No packs left there', 'warn');
           break;
         }
@@ -61,14 +65,45 @@ function startGame(state, slot, renderer) {
     try { return await fn(); } finally { busy = false; player.freeze(false); ui.crosshair(true); }
   }
   async function startDuel(id) {
-    const match = sim.canDuel(id);
+    if (busy) return;
+    const match = await sim.startDuel(id);
     if (!match.ok) return ui.toast(match.reason, 'warn');
     const result = await away(() => duel.play({state, sim, opponent: match.opponent}));
-    if (result) sim.duelResult(id, result);
+    if (result) sim.duelResult(id, result); else if (id !== 'tournament') sim.endDuel(id);
+  }
+
+  // Playing together. `net` is the host or the friend end, or null while the shop is just yours.
+  const coop = {net: null, link: '', trouble: '', error: '', busy: false, start: openShop, stop: closeShop, kick};
+  const rooms = [];
+  const myPose = () => {
+    const p = player.pose(), c = player.held();
+    return {kind: 'mate', look: {seed: state.createdAt % 60000 || 1, species: 'people', colors: null, scale: 1}, x: p.x, z: p.z, heading: p.h, anim: p.a, speed: 0, bag: [], dusty: 0, bubble: opening.active ? {icon: 'cards', text: ''} : null, seated: null, patience: 1, hauls: c ? [c.uid] : []};
+  };
+  async function room() {
+    const r = await openRoom((line) => coop.net?.open(line), (text) => { coop.trouble = text; ui.refresh(); });
+    rooms.push(r); coop.link = r.link;
+  }
+  async function openShop() {
+    if (coop.busy || coop.net) return;
+    coop.busy = true; coop.error = ''; ui.refresh();
+    try { coop.net = createHost({state, sim, bus, name: settings.playerName || 'Host', me: myPose, onChange: () => ui.refresh()}); await room(); }
+    catch (err) { coop.net?.close(); coop.net = null; coop.error = err.message; }
+    coop.busy = false; ui.refresh();
+  }
+  function closeShop() {
+    coop.net?.close(); coop.net = null; coop.link = coop.trouble = '';
+    setTimeout((all) => { for (const r of all) r.close(); }, 600, rooms.splice(0));      // long enough for the goodbye to arrive
+    ui.refresh();
+  }
+  // Someone who was removed must not walk back in under a new name, so the old link stops working too.
+  async function kick(id) {
+    coop.net.kick(id); rooms.at(-1)?.retire(); coop.link = '';
+    try { await room(); } catch (err) { coop.link = 'No link right now'; coop.trouble = err.message; }
+    ui.refresh();
   }
 
   const actions = {
-    save, rip, startDuel,
+    coop, save, rip, startDuel,
     leaveCounter: () => player.leaveCounter(),
     leaveStation: () => player.leaveStation(),
     resume: () => player.resume(),
@@ -78,11 +113,18 @@ function startGame(state, slot, renderer) {
     cardName: (ref) => { const i = refOf(ref); return `${i.name}, ${cards.FINISHES[i.finish].name}${ref.grade ? `, grade ${ref.grade}` : ''}`; },
     crewName: (id) => sim.runtime.crew.find((c) => c.id === id)?.name || 'Crew',
     applySettings: () => { saveSettings(settings); audio.setVolumes(); world.setQuality(settings.quality); resize(); },
-    quit: () => { save(AUTOSAVE); over = true; location.reload(); },
+    quit: () => { save(AUTOSAVE); over = true; coop.net?.close(); history.replaceState(null, '', location.pathname + location.search); setTimeout(() => location.reload(), coop.net ? 400 : 0); },
   };
   const ui = createUI({root, state, sim, bus, cards: {...cards, ...art}, world, audio, settings, actions});
   const duel = createDuelScreen({root, cards: {...cards, ...art}, audio, bus, settings, rng});
   player = createPlayer({canvas, state, sim, bus, world, ui, audio, settings, actions});
+
+  if (joined) {
+    const said = {x: 0, z: 0, h: 0, a: 'idle'};
+    coop.net = createGuest({joined, state, sim, bus, onEnd: (reason) => { if (over) return; coop.net.live = false; player.freeze(true); ui.ended(reason); },
+      me: () => { const p = player.pose(); return Object.assign(said, {x: +p.x.toFixed(3), z: +p.z.toFixed(3), h: +p.h.toFixed(3), a: p.a, b: opening.active ? 'cards' : undefined}); }});
+    coop.net.changed = () => ui.refresh();
+  }
 
   function resize() {
     const w = innerWidth, h = innerHeight;
@@ -102,13 +144,25 @@ function startGame(state, slot, renderer) {
 
   const tools = {draw: true};
   let last = performance.now();
+  // With friends in the shop time never stops, not even for menus, slow frames or a tab in the background.
+  function together(seconds) {
+    sim.runtime.player = {x: player.me.x, z: player.me.z};
+    for (let left = Math.min(CATCH_UP, seconds); left > 0; left -= MAX_DT) sim.tick(Math.min(MAX_DT, left));
+    state.playSeconds += seconds;
+    if ((sinceSave += seconds) > AUTOSAVE_SECONDS) { sinceSave = 0; save(AUTOSAVE); }
+    coop.net.update(Math.min(CATCH_UP, seconds));
+  }
+  // Browsers stop drawing hidden tabs and slow their timers down, but not a worker's.
+  const pulse = new Worker(URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 100)'])));
+  pulse.onmessage = () => { if (over || !document.hidden || !coop.net?.live) return; const now = performance.now(), gone = (now - last) / 1000; last = now; if (gone > 0) together(gone); };
   renderer.setAnimationLoop((now) => {
-    const dt = Math.min(MAX_DT, Math.max(0, (now - last) / 1000));
+    const gone = Math.max(0, (now - last) / 1000), dt = Math.min(MAX_DT, gone), live = !!coop.net?.live;
     last = now;
     if (over) return;
     const inHands = opening.active && opening.overlay;                 // packs open in your hands while the shop carries on
-    const paused = (opening.active && !inHands) || duel.active || ui.paused?.();     // menus and close-ups stop the shop clock
-    if (!paused) {
+    const paused = !live && ((opening.active && !inHands) || duel.active || !!ui.paused?.());     // menus and close-ups stop the shop clock
+    if (live) together(gone);
+    else if (!paused) {
       sim.runtime.player = {x: player.me.x, z: player.me.z};           // so furniture can't trap you
       sim.tick(dt);
       state.playSeconds += dt;
@@ -129,6 +183,9 @@ function startGame(state, slot, renderer) {
   return {state, sim, world, ui, audio, player, bus, opening, duel, cards, save, actions, tools};
 }
 
+// Connect to a friend's shop. A key kept in this browser finds your binder again next time.
+const join = async (code, name) => enter(await joinRoom(code), {name, tokenFor: (shop) => store.get(`friend:${shop}`), keepToken: (shop, key) => store.set(`friend:${shop}`, key)});
+
 async function boot() {
   let renderer;
   try { renderer = makeRenderer(); }
@@ -139,8 +196,9 @@ async function boot() {
   let loadedPart = 0;
   const assets = preload((v) => { loadedPart = v; }).catch(() => null);      // people and surfaces arrive while the title is up
   const slots = [1, 2, 3, AUTOSAVE].map((s) => saveInfo(s) || {slot: s, empty: true});
-  const pick = await createUI.title({root, slots, settings});
-  const state = (pick.action === 'load' && (pick.state || loadGame(pick.slot))) || newGame({shopName: pick.shopName});
+  const pick = await createUI.title({root, slots, settings, invite: readCode(location.hash), join});
+  if (pick.action === 'join') history.replaceState(null, '', `#join=${pick.code}`);      // a refresh finds the way back in
+  const state = pick.joined?.state || (pick.action === 'load' && (pick.state || loadGame(pick.slot))) || newGame({shopName: pick.shopName});
   if (loadedPart < 1) {
     const note = document.createElement('div');
     note.className = 'boot-load'; note.setAttribute('role', 'status');
@@ -150,7 +208,7 @@ async function boot() {
     const bar = note.querySelector('b'), timer = setInterval(() => { bar.style.width = `${Math.round(loadedPart * 100)}%`; }, 80);
     await assets; clearInterval(timer); note.remove();
   }
-  const game = startGame(state, pick.slot === AUTOSAVE ? 1 : pick.slot, renderer);
+  const game = startGame(state, pick.slot === AUTOSAVE ? 1 : pick.slot, renderer, pick.joined);
   if (new URLSearchParams(location.search).has('dev')) window.harbor = game;       // test hook
 }
 boot();

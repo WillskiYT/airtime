@@ -95,6 +95,7 @@ export function createBinder(env) {
       h('div.row', {style: {'justify-content': 'space-between'}}, h('b.big', null, fmt(value)), h('span', {style: {width: '4.5rem'}}, spark(hist.slice(-14))), trend(value, hist[Math.max(0, hist.length - 8)])),
       h('span.sm', null, e.grade ? `Slab, grade ${e.grade}` : e.n ? `You own ${plural(e.n, 'copy', 'copies')}` : 'You owned this once'),
       h('div.box.sm.stack.tight', null, h('div.row', {style: {gap: '.45rem', 'white-space': 'nowrap'}}, env.element(d.element), h('span.grow', null, `Phase ${d.phase}`), h('span', null, h('b', null, d.power), ' power'), h('span', null, h('b', null, d.guard), ' guard')), h('span', null, h('b', null, `${d.ability.name}. `), d.ability.text)),
+      !picking() && !selecting() && e.n > 0 && env.friends.others().length > 0 && h('div.stack.tight', {key: 'give'}, h('b.sm', null, 'Give it away'), h('div.row.wrap', null, env.friends.others().map((o) => btn(o.name, () => env.run(sim.give(ref(e), o.id), {sound: 'card', text: `${i.name} is ${o.name}'s now`}), {key: String(o.id), cls: 'small', ic: 'hand', aria: `Give ${i.name} to ${o.name}`})))),
       h('p.sm.mut', null, i.species.text));
   }
   // Every number here comes from the same table the packs are rolled from.

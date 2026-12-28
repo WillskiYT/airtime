@@ -398,3 +398,10 @@
 .hh.still *,.hh.still *::before,.hh.still *::after{animation-duration:.01s!important;transition:none!important}
 .hh.still .hh-delta{animation-duration:1.5s!important}
 @media (prefers-reduced-motion:reduce){.hh *{animation-duration:.01s!important;transition:none!important}.hh .hh-delta{animation-duration:1.5s!important}}
+
+/* Playing together */
+.hh-names{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.hh-names b{position:absolute;left:0;top:0;padding:.08rem .45rem;border-radius:var(--r);background:#0c0d0ec9;color:var(--text);font-size:.82rem;font-weight:600;white-space:nowrap;will-change:transform}
+.hh input.link{min-width:0;font-size:.85rem}
+.hh label.stack{display:grid}
+.hh-ended{position:fixed;inset:0;z-index:200;display:grid;place-items:center;background:#0a0b0de0;pointer-events:auto}

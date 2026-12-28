@@ -61,7 +61,7 @@ export function installCollection(S) {
     return {keys: r.keys, kind: r.kind || 'normal', values};
   };
   const intoBinder = (keys) => keys.map((k) => S.gainCard(k));
-  const packIn = (c) => (!c || c.kind !== 'stock' ? 'That carton is gone' : c.by ? 'Your crew is carrying that' : PRODUCT[c.product].cat !== 'pack' ? 'Only booster packs can be ripped' : c.qty < 1 ? 'No packs left' : null);
+  const packIn = (c) => (!c || c.kind !== 'stock' ? 'That carton is gone' : c.by ? 'Your crew is carrying that' : S.elsewhere(c) ? 'Someone else is holding that' : PRODUCT[c.product].cat !== 'pack' ? 'Only booster packs can be ripped' : c.qty < 1 ? 'No packs left' : null);
   const usePack = (c, n) => { c.qty -= n; if (!c.qty && c.where !== 'held') S.removeCarton(c); else bus.emit('carton:change', {uid: c.uid}); };
 
   // Bulk, grading ----------------------------------------------------------------------------------
@@ -74,21 +74,21 @@ export function installCollection(S) {
     GRADE_SERVICES,
     spare: S.spare,
     ripFrom(source = {}) {
-      let productId;
+      let productId, left;
       if (source.carton !== undefined) {
         const c = S.carton(source.carton), why = packIn(c);
         if (why) return no(why);
         productId = c.product;
-        usePack(c, 1);
+        usePack(c, 1); left = c.qty;
       } else {
         const f = S.furn(source.furn), s = f?.slots[source.slot];
         if (!s?.product || s.qty < 1) return no('No packs left');
         if (PRODUCT[s.product].cat !== 'pack') return no('Only booster packs can be ripped');
         productId = s.product;
-        S.slotDelta(f, source.slot, -1);
+        S.slotDelta(f, source.slot, -1); left = s.qty;
       }
       const p = S.openPack(productId);
-      return yes({productId, keys: p.keys, isNew: intoBinder(p.keys), values: p.values, kind: p.kind});
+      return yes({productId, keys: p.keys, isNew: intoBinder(p.keys), values: p.values, kind: p.kind, left});
     },
     ripCarton(uid, max = Infinity) {
       const c = S.carton(uid), why = packIn(c);
@@ -125,7 +125,7 @@ export function installCollection(S) {
       if (!ref.grade && S.loose(ref.key) && !S.spare(ref.key)) return no('That card is in your duel deck');
       const got = S.takeRef(ref);
       if (!got) return no('You do not have that card');
-      f.cards[slot] = {...got, price: t.notForSale ? 0 : price};
+      f.cards[slot] = {...got, price: t.notForSale ? 0 : price, ...(S.actor ? {owner: S.actor} : {})};
       bus.emit('cardslot', {uid, slot});
       S.stat('shown');
       if (t.appeal) S.refreshAppeal();
@@ -135,7 +135,7 @@ export function installCollection(S) {
       const f = S.furn(uid), c = f?.cards[slot];
       if (!c) return no('There is no card there');
       f.cards[slot] = null;
-      S.gainRef(c);
+      S.returnRef(c);
       bus.emit('cardslot', {uid, slot});
       if (FURN[f.type].appeal) S.refreshAppeal();
       return yes({ref: {key: c.key, grade: c.grade, uid: c.uid}});
@@ -247,9 +247,9 @@ export function installCollection(S) {
       }
     }
   };
-  S.gradeMorning = () => {
+  S.gradeMorning = () => S.eachPlayer(() => {
     let n = 0;
     for (const g of state.grading) if (!g.back && g.dueDay <= state.day) { g.back = true; n += g.keys.length; }
     if (n) { bus.emit('grade:back'); bus.emit('toast', {text: `${n} graded ${n === 1 ? 'card is' : 'cards are'} back`, tone: 'good'}); }
-  };
+  });
 }

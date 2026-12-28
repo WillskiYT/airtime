@@ -14,6 +14,7 @@ import {createOffer} from './offer.js';
 import {createBench, createBot} from './bench.js';
 import {createReport} from './report.js';
 import {createMenu, applyLook} from './menu.js';
+import {createFriends} from './friends.js';
 import {title} from './title.js';
 
 export function injectStyle() {
@@ -98,6 +99,16 @@ export function createUI(ctx) {
     return !!result && result.ok !== false;
   };
 
+  // For commands whose answer is shown on the page. In a friend's shop the answer takes a moment, and pressing again meanwhile does nothing.
+  let asking = false;
+  env.ask = (command, then) => {
+    if (asking) return;
+    const r = command();
+    if (typeof r?.then !== 'function') { then(r); return; }
+    asking = true;
+    r.then((x) => { asking = false; then(x); }, (err) => { asking = false; console.error('[ui]', err); });
+  };
+
   // Facts the HUD and the pages read ------------------------------------------------------------------------------------
   const safe = (fn, fallback) => { try { return fn() ?? fallback; } catch (err) { console.error('[ui]', err); return fallback; } };
   env.xp = () => { const need = safe(() => sim.xpNeed(state.level), 0) || 1; return {have: state.xp, need, t: Math.max(0, Math.min(1, state.xp / need))}; };
@@ -110,7 +121,7 @@ export function createUI(ctx) {
     return g && {...g, showProgress: env.goalText(g, Math.min(g.progress, g.target)), showTarget: env.goalText(g, g.target)};
   };
   env.customers = () => sim.runtime?.customers || [];
-  env.canFinish = () => state.phase === 'closing' && env.customers().every((p) => p.leaving || !p.entered);
+  env.canFinish = () => !sim.remote && state.phase === 'closing' && env.customers().every((p) => p.leaving || !p.entered);
   env.portrait = (c) => h('span.portrait', {'aria-hidden': 'true'}, typeof env.world.portrait === 'function'
     ? h('canvas', {width: 1, height: 1, draw: [`face:${c.id}`, (el) => { try { const src = env.world.portrait(c.id, 160); if (src) { el.width = src.width; el.height = src.height; el.getContext('2d').drawImage(src, 0, 0); } } catch (err) { console.error('[ui] portrait failed', err); } }]})
     : c.name.split(' ').map((w) => w[0]).slice(0, 2).join(''));
@@ -125,13 +136,14 @@ export function createUI(ctx) {
   const counter = env.counter = createCounter(env), binder = createBinder(env), offer = createOffer(env);
   env.price = createPrice(env);
   const stations = env.stations = createStations(env), hand = createHandheld(env);
-  const bench = createBench(env), bot = createBot(env), report = createReport(env), menu = createMenu(env);
+  const bench = createBench(env), bot = createBot(env), report = createReport(env), friends = env.friends = createFriends(env), menu = createMenu(env);
 
   // Things worth saying out loud -------------------------------------------------------------------------------------
   bus.on('*', () => { dirty = true; });
   bus.on('toast', ({text, tone}) => hud.toast(text, tone));
   bus.on('goal', ({id}) => { const g = env.goals().find((x) => x.id === id); if (g) hud.toast(`Goal done: ${g.title}${g.tutorial && g.reward.money ? `, paid ${fmtShort(g.reward.money)}` : ''}`, 'gold'); });
   bus.on('save', () => hud.toast('Game saved', 'good', 'save'));
+  bus.on('day:start', () => { if (sim.remote) env.shut('report'); });
   bus.on('day:end', ({report: r}) => { if (!env.isOpen('report')) ui.openReport(r); });
 
   // Keys -------------------------------------------------------------------------------------------------------------
@@ -148,7 +160,7 @@ export function createUI(ctx) {
     if (root.querySelector(':scope > .duel')) return;
     const top = stack.at(-1);
     if (!top) {
-      if (e.code === 'Enter' && !hud.idle() && !e.repeat && !counter.active && !typing(e.target) && (env.canFinish() || state.phase === 'report')) { e.preventDefault(); e.stopPropagation(); if (state.phase === 'report') env.nextDay(); else env.finishDay(); }
+      if (e.code === 'Enter' && !hud.idle() && !e.repeat && !counter.active && !typing(e.target) && (env.canFinish() || (state.phase === 'report' && !sim.remote))) { e.preventDefault(); e.stopPropagation(); if (state.phase === 'report') env.nextDay(); else env.finishDay(); }
       return;
     }
     if (e.code === 'Enter' && e.repeat && !typing(e.target)) { e.preventDefault(); e.stopPropagation(); return; }   // holding Enter presses a button once
@@ -173,6 +185,7 @@ export function createUI(ctx) {
       env.paint();
       tutorial.update(dt);
       hud.update(dt);
+      friends.update(dt);
       wait += dt;
       for (const p of stack) { p.t += dt; if (p.on) fitPanel(p, env.world, dt); p.place?.(p); }
       if (!stack.length) { dirty = false; return; }
@@ -190,7 +203,7 @@ export function createUI(ctx) {
     openTablet: (tab) => (!tab ? hand.toggle() : inHand(tab) ? hand.open(tab) : stations.page(tab)), openBinder: (o = {}) => binder.open(o),
     openPrice: (target) => { ui.openTablet('prices'); env.price.set(target); env.redraw(); env.layer.querySelector('.pricebox')?.focus(); },
     openCounter: (uid) => counter.open(uid), openOffer: (id) => offer.open(id), openBench: (uid) => bench.open(uid), openBot: (uid) => bot.open(uid),
-    openReport: (r) => report.open(r), openMenu: () => menu.open(),
+    openReport: (r) => report.open(r), openMenu: () => menu.open(), refresh: () => env.redraw(), ended: (reason) => friends.ended(reason),
     close() { counter.close(); while (stack.length) shut(stack.at(-1)); },
     dispose() { window.removeEventListener('keydown', onKey, true); window.removeEventListener('wheel', onWheel, true); layer.remove(); },
   };

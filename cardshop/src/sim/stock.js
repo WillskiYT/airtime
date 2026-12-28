@@ -25,7 +25,7 @@ export function installStock(S) {
     if (f.type === 'packbot') f.extra ||= {queue: [], out: [], t: 0};
     return f;
   };
-  const playerCarton = () => state.cartons.find((c) => c.where === 'held' && !c.by);
+  const playerCarton = () => state.cartons.find((c) => c.where === 'held' && !c.by && !S.elsewhere(c));
 
   // Cartons ----------------------------------------------------------------------------------------
   const cartonChanged = (c) => bus.emit('carton:change', {uid: c.uid});
@@ -65,7 +65,8 @@ export function installStock(S) {
       qty -= n;
     }
   };
-  const cartonUp = (c) => { c.where = 'held'; c.rack = null; cartonChanged(c); };
+  const OTHERS = 'Someone else is holding that';
+  const cartonUp = (c) => { c.where = 'held'; c.rack = null; if (S.actor) c.who = S.actor; else delete c.who; cartonChanged(c); };
 
   // Shelves ----------------------------------------------------------------------------------------
   S.slotDelta = (f, slot, d) => { f.slots[slot].qty += d; bus.emit('slot', {uid: f.uid, slot, delta: d}); };
@@ -74,6 +75,7 @@ export function installStock(S) {
     if (!f || !FURN[f.type].slots[slot]) return {bad: no('That is not a shelf')};
     if (!c || c.kind !== 'stock') return {bad: no('That is not a stock carton')};
     if (c.by) return {bad: no('Your crew is using that carton')};
+    if (S.elsewhere(c)) return {bad: no(OTHERS)};
     if (c.where === 'rack') return {bad: no('Take the carton off the rack first')};
     return {f, c, s: f.slots[slot]};
   };
@@ -95,7 +97,7 @@ export function installStock(S) {
     let why = null;
     for (const f of S.counters()) if (f.uid === movedUid || before.has(f.uid)) why ||= counterFault(f);
     if (!why && (!S.nav.free(0.1, -0.9) || !S.nav.nearest(0, -1.2, 0.4))) why = 'That would block the entrance';
-    if (!why) for (const p of [...run.customers, ...run.crew, ...(run.player ? [run.player] : [])]) {
+    if (!why) for (const p of [...run.customers, ...run.crew, ...(run.player ? [run.player] : []), ...run.mates]) {
       if (S.nav.pocket(p.x, p.z)) { why = 'That would trap someone'; break; }
       if ((S.nav.nearest(p.x, p.z, 1.1)?.d ?? 9) > 1) { why = 'Someone is standing there'; break; }
     }
@@ -304,6 +306,7 @@ export function installStock(S) {
       if (!c) return no('That carton is gone');
       if (c.where === 'rack') return sim.fromRack(c.rack.uid, c.rack.slot);
       if (c.by) return no('Your crew is carrying that');
+      if (S.elsewhere(c)) return no(OTHERS);
       if (c.where === 'held') return yes({uid});
       if (playerCarton()) return no('Your hands are full');
       cartonUp(c);
@@ -311,14 +314,14 @@ export function installStock(S) {
     },
     putDown(uid, x, z, rot = 0) {
       const c = S.carton(uid);
-      if (!c || c.where !== 'held' || c.by) return no('You are not holding that');
+      if (!c || c.where !== 'held' || c.by || S.elsewhere(c)) return no('You are not holding that');
       if (c.kind === 'stock' && c.qty < 1) { S.removeCarton(c); return yes({gone: true}); }
       if (!Number.isFinite(x) || !Number.isFinite(z)) return no('No room there');
       const at = S.nav.nearest(x, z, 2.5);
       if (!at) return no('No room there');
       const pile = stackAt(at.x, at.z, c);
       if (pile.length && pile.length < PAD_HIGH) { at.x = pile[0].x; at.z = pile[0].z; }
-      Object.assign(c, {x: at.x, z: at.z, rot: (rot | 0) & 3, where: 'floor', rack: null});
+      Object.assign(c, {x: at.x, z: at.z, rot: (rot | 0) & 3, where: 'floor', rack: null}); delete c.who;
       state.cartons.push(...state.cartons.splice(state.cartons.indexOf(c), 1));      // newest on top of its pile
       cartonChanged(c);
       return yes({x: c.x, z: c.z});
@@ -326,10 +329,10 @@ export function installStock(S) {
     toRack(uid, furnUid, slot) {
       const c = S.carton(uid), f = S.furn(furnUid);
       if (!f || !FURN[f.type].rackSlots[slot]) return no('That is not a rack');
-      if (!c || c.by || c.where === 'rack') return no('You are not holding that');
+      if (!c || c.by || c.where === 'rack' || S.elsewhere(c)) return no('You are not holding that');
       if (state.cartons.some((o) => o.where === 'rack' && o.rack.uid === furnUid && o.rack.slot === slot)) return no('That space is taken');
       if (c.kind === 'stock' && c.qty < 1) { S.removeCarton(c); return yes({gone: true}); }
-      Object.assign(c, {x: f.x, z: f.z, where: 'rack', rack: {uid: furnUid, slot}});
+      Object.assign(c, {x: f.x, z: f.z, where: 'rack', rack: {uid: furnUid, slot}}); delete c.who;
       cartonChanged(c);
       return yes();
     },
@@ -344,6 +347,7 @@ export function installStock(S) {
     recycle(uid) {
       const c = S.carton(uid);
       if (!c || c.by) return no('That carton is gone');
+      if (S.elsewhere(c)) return no(OTHERS);
       if (!state.furniture.some((f) => f.type === 'recycler')) return no('You need a recycler');
       if (c.contents) return no('Unpack this first. It still has stock inside');
       const back = c.kind === 'furniture' ? Math.round(FURN[c.furn].cost * SELL_BACK) : c.qty ? Math.round(S.unitCost(c.product) * c.qty * SELL_BACK) : 10;
@@ -356,6 +360,7 @@ export function installStock(S) {
     place(cartonUid, x, z, rot) {
       const c = S.carton(cartonUid);
       if (!c || c.kind !== 'furniture' || c.by) return no('That is not a furniture kit');
+      if (S.elsewhere(c)) return no(OTHERS);
       if (![0, 1, 2, 3].includes(rot) || !Number.isFinite(x) || !Number.isFinite(z)) return no('It does not fit there');
       if (c.where === 'rack') return no('Take the kit off the rack first');
       const check = L.canPlace(state, c.furn, x, z, rot);

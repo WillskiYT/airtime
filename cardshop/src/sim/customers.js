@@ -189,7 +189,7 @@ export function installCustomers(S) {
       eager = true;
       if (c.price / worth > limitFor(p, 'card')) { note(p, 'price', {what: 'card', value: c.price}); continue; }
       f.cards[slot] = null;
-      const item = {type: 'card', ref: {key: c.key, grade: c.grade, uid: c.uid, ...(c.day ? {day: c.day} : {})}, price: c.price, worth, from: {uid: f.uid, slot}};
+      const item = {type: 'card', ref: {key: c.key, grade: c.grade, uid: c.uid, ...(c.day ? {day: c.day} : {}), ...(c.owner ? {owner: c.owner} : {})}, price: c.price, worth, from: {uid: f.uid, slot}};
       p.bag.push(item);
       state.bags[p.id] = p.bag;
       bus.emit('cardslot', {uid: f.uid, slot});
@@ -205,7 +205,7 @@ export function installCustomers(S) {
     const f = S.furn(item.from?.uid);
     if (item.type === 'card') {
       if (f && FURN[f.type].cardSlots[item.from.slot] && !f.cards[item.from.slot]) { f.cards[item.from.slot] = {...item.ref, price: item.price}; bus.emit('cardslot', {uid: f.uid, slot: item.from.slot}); }
-      else S.gainRef(item.ref);
+      else S.returnRef(item.ref);
       return;
     }
     const fits = (o, i) => o.slots[i]?.product === item.id && o.slots[i].qty < S.slotCap(o, i, item.id);
@@ -523,7 +523,7 @@ export function installCustomers(S) {
       if (p.do === 'walk' && p.then === 'sit' && !(S.furn(p.seat.uid) && seatPoint(S.furn(p.seat.uid), p.seat.seat))) { S.freeSeat(p); pause(p, 0.2, 'decide'); }
     }
   };
-  S.tickCustomers = (dt) => { for (const p of [...run.customers]) tickOne(p, dt); };
+  S.tickCustomers = (dt) => { for (const p of [...run.customers]) if (p.holdBy) { p.anim = 'idle'; p.speed = 0; } else tickOne(p, dt); };
 
   let catsAt = -1, stocked = new Set();
   S.stockedCats = () => {                                                // refreshed a few times a minute, only steers what people ask for
@@ -545,16 +545,24 @@ export function installCustomers(S) {
       const p = byId(id);
       if (!p || p.leaving || !inShop(p)) return no('They have already gone');
       if (p.duelled) return no('They have had their duel for today');
+      if (p.holdBy && p.holdBy !== S.me()) return no('They are already in a duel');
       if (!p.willDuel) return no('They are not up for a duel');
       if (p.do === 'line' || run.offers[id] || p.seated && run.tables[p.seated.uid]?.matches[p.seated.seat >> 1]) return no('They are busy right now');
       p.opponent ||= S.makeOpponent(id, null, p.skill, p.look);
       return yes({opponent: p.opponent});
     },
+    // The visitor waits at the table until the match is scored, because the shop may run on meanwhile.
+    startDuel(id) {
+      const can = sim.canDuel(id);
+      if (can.ok && id !== 'tournament') byId(id).holdBy = S.me();
+      return can;
+    },
+    endDuel(id) { const p = byId(id); if (p?.holdBy === S.me()) p.holdBy = null; return yes(); },
     duelResult(id, {won = false, draw = false, left = false} = {}) {
       if (id === 'tournament') return S.tournamentResult({won, draw, left});
       const p = byId(id);
-      if (!p?.opponent || p.duelled) return no('No duel to score');
-      p.duelled = true;
+      if (!p?.opponent || p.duelled || (p.holdBy && p.holdBy !== S.me())) return no('No duel to score');
+      p.duelled = true; p.holdBy = null;
       if (left) { p.notes.push('look'); S.mood(-0.02); S.say(p, {icon: 'sad', text: ['Oh. All right then']}); return yes({xp: 0}); }
       const xp = won ? 12 + state.level * 2 : draw ? 6 : 4;
       S.addXp(xp, p.x, p.z);

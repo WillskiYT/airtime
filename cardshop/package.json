@@ -11,6 +11,10 @@
     "@fontsource/red-hat-text": "5.2.8",
     "@fontsource/unbounded": "5.2.8",
     "esbuild": "0.28.2",
+    "peerjs": "1.5.5",
     "three": "0.170.0"
+  },
+  "devDependencies": {
+    "peer": "1.0.2"
   }
 }

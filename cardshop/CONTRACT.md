@@ -208,6 +208,18 @@ The player works with objects, not floating windows. All designs are our own. On
 
 `createAudio({bus, settings}) -> {unlock(), play(name, opts), setVolumes(), music(mood), update(dt)}`. All sound is synthesised. It listens to the bus; other modules may call `play`.
 
+## Playing together: `src/net/` and `src/sim/friends.js`
+
+Up to four people share one shop. The host's browser runs the only real simulation and keeps the only save. A friend's browser runs the same game over a copy.
+
+- `rules.js`: `COMMANDS` lists every command a friend may send, the switch it needs (`rip`, `money`, `prices`, `layout`, `host`) and how it travels: `now` plays on the copy at once and again at the host, `tell` runs at the host and only reports refusals, `ask` returns a promise with the answer. A new `sim` command must be added here, or friends cannot use it. Both ends check the switches; only the host's check counts.
+- `sim/friends.js`: `sim.as(id, fn)` runs `fn` as a friend by swapping the personal fields in `BINDER`. `S.actor` is the current player (null: host), `S.me()` the operator name, `S.elsewhere(carton)` true when another player holds it, `S.returnRef(ref)` sends a card on show home to its `owner`. Never compare an operator with `'player'` directly; use `sim.me()` or `sim.isPlayer()`.
+- `host.js`: checks and runs commands, and ten times a second sends each friend what changed. New private state must be added to `PRIVATE`. Fields of a person that the screen needs belong in `PERSON`.
+- `guest.js`: replaces the listed commands on the friend's `sim`, applies updates, and turns differences into the usual `furniture`, `carton`, `slot`, `cardslot`, `module`, `style` and `price` events.
+- `link.js`: WebRTC through PeerJS and its free public introduction service. `?signal=PORT` on localhost uses a local one, which `test/e2e/coop.cjs` does.
+- In the interface, use `env.ask(() => sim.command(), (result) => ...)` for `ask` commands, so the same code works alone and in a friend's shop. `sim.remote` is true for a friend.
+- With friends in the shop time never stops, including for menus and hidden tabs.
+
 ## Bus events
 
 ```
@@ -221,6 +233,7 @@ rip:start{product} rip:tear rip:flip{key, excitement} rip:done{keys, total}   ca
 contract:new contract:done{id} contract:late{id}   ship:dock{shipId}   grade:sent grade:back   offer:new{customerId} offer:done{customerId, accepted}
 crew:hire{id} crew:level{id}   dust:add{id} dust:remove{id}   event:start{id} event:end{id}
 duel:start duel:play{key} duel:hit{amount} duel:end{won}   goal{id}   save   toast{text, tone}
+friend:join{id, name} friend:leave{id, name, text} friend:refused{command, reason}
 ```
 
 ## Feature checklist

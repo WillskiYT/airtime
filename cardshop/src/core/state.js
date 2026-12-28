@@ -25,6 +25,7 @@ export function newGame({shopName = 'Holo Harbor', seed = (Date.now() ^ (uidCoun
     duel: {deck: [], wins: 0, losses: 0, rank: 0},
     dust: [],                                                  // [{id, x, z, amount}]
     goals: {}, tutorial: 0, flags: {},
+    friends: {}, hostName: '',                                 // co-op: id -> {name, token, can, binder}; see src/net
     totals: {customers: 0, sales: 0, revenue: 0, packs: 0, bestPull: null},
   };
   const furn = (type, x, z, rot) => s.furniture.push({uid: nextUid(s), type, x, z, rot, slots: [], cards: []});
@@ -69,6 +70,6 @@ export function migrate(s) {
 export const exportSave = (state) => btoa(unescape(encodeURIComponent(JSON.stringify(state))));
 export const importSave = (code) => migrate(JSON.parse(decodeURIComponent(escape(atob(code.trim())))));
 
-export const defaultSettings = {sensitivity: 1, fov: 72, master: 0.8, music: 0.5, sfx: 0.8, quality: 'auto', bob: true, invertY: false, fastRip: false, autoNext: false, calmSky: false};
+export const defaultSettings = {sensitivity: 1, fov: 72, master: 0.8, music: 0.5, sfx: 0.8, quality: 'auto', bob: true, invertY: false, fastRip: false, autoNext: false, calmSky: false, playerName: ''};
 export const loadSettings = () => { try { return {...defaultSettings, ...JSON.parse(store.get('settings') || '{}')}; } catch { return {...defaultSettings}; } };
 export const saveSettings = (s) => store.set('settings', JSON.stringify(s));

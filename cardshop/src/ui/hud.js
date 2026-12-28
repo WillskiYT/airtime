@@ -52,7 +52,7 @@ export function createHud(env) {
       h('div.hh-side', null, tutorial.coach(), goalPlate()),
       env.counter?.hint(),
       env.canFinish() && !env.panelOpen() && !env.counter?.active && h('div.hh-callout.plate', null, 'The shop is empty', keycap('Enter'), 'Finish the day'),
-      state.phase === 'report' && !env.panelOpen() && !env.counter?.active && h('div.hh-callout.plate', null, `Day ${state.day} is done`, keycap('Enter'), `Start day ${state.day + 1}`),
+      state.phase === 'report' && !env.panelOpen() && !env.counter?.active && h('div.hh-callout.plate', null, `Day ${state.day} is done`, !env.sim.remote && keycap('Enter'), env.sim.remote ? 'Waiting for the host' : `Start day ${state.day + 1}`),
       rankUp && h('div.hh-rankup', {key: `r${rankUp.level}`, role: 'status'}, h('h2', null, `Rank ${rankUp.level}`),
         rankUp.unlocks.length > 0 && h('p', null, `New: ${rankUp.unlocks.slice(0, 4).map(nameOf).filter(Boolean).join(', ')}${rankUp.unlocks.length > 4 ? ` and ${rankUp.unlocks.length - 4} more` : ''}`)));
   }

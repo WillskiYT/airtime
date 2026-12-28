@@ -12,12 +12,14 @@ import {installEconomy, TOP_RANK} from './economy.js';
 import {installCalendar, OPEN_AT, CLOSE_AT} from './calendar.js';
 import {installDeals} from './deals.js';
 import {installGoals} from './goals.js';
+import {installFriends} from './friends.js';
 
 export {GRADE_SERVICES} from '../data/events.js';
 const MAX_STEP = 0.1, MOVE_RANK = 22;
 
-export function createSim({state, bus, rng, cards}) {
-  const run = {customers: [], crew: [], counters: {}, offers: {}, tables: {}, player: null};
+// me: a friend's id when this is their copy of someone else's shop. A copy never runs the clock; src/net/guest.js feeds it.
+export function createSim({state, bus, rng, cards, me = null}) {
+  const run = {customers: [], crew: [], counters: {}, offers: {}, tables: {}, player: null, mates: [], away: new Set()};      // away: friends who have not touched anything for a while
   const sim = {runtime: run};
   const S = {
     state, bus, rng, cards, sim, run, roundPrice, clock: 0,
@@ -27,15 +29,17 @@ export function createSim({state, bus, rng, cards}) {
   const {no, yes} = S;
 
   // Fields this module adds to the save, filled in for new games and old saves alike.
-  const extras = {rules: {}, cardRefill: null, fee: 300, contracts: [], ships: [], bags: {}, carry: {}, moves: 0, buzz: 1, stats: {}, pity: 0, gradeSeq: {}};
+  const extras = {friends: {}, rules: {}, cardRefill: null, fee: 300, contracts: [], ships: [], bags: {}, carry: {}, moves: 0, buzz: 1, stats: {}, pity: 0, gradeSeq: {}};
   for (const [k, v] of Object.entries(extras)) state[k] ??= structuredClone(v);
 
   S.nav = createNav(state);
+  installFriends(S, me);
   installEconomy(S); installMarket(S); installStock(S); installCollection(S); installWalk(S);
   installCustomers(S); installCheckout(S); installCrew(S); installCalendar(S); installDeals(S); installGoals(S);
   S.peopleLayoutChanged = () => { S.syncFurniture(); S.linesLayoutChanged(); S.customersLayoutChanged(); S.crewLayoutChanged(); };
   S.furnitureBusy = (f) => {
-    if (run.counters[f.uid]?.operator === 'player') return 'Step away from the counter first';
+    const op = run.counters[f.uid]?.operator;
+    if (S.isPlayer(op)) return op === S.me() ? 'Step away from the counter first' : 'Someone is working at that counter';
     const t = run.tables[f.uid];
     if (t && t.seats.some((id) => S.customer(id)?.seated)) return 'People are sitting here';
     return null;
@@ -44,7 +48,7 @@ export function createSim({state, bus, rng, cards}) {
   // Pick up a save from any moment of the day: visitors are gone, so whatever they or the crew carried goes back.
   function wake() {
     for (const f of state.furniture) S.normalise(f);
-    for (const c of state.cartons) if (c.where === 'held') { const at = S.nav.nearest(c.x, c.z, 4) || {x: 4, z: 2.4}; delete c.by; Object.assign(c, {where: 'floor', rack: null, x: at.x, z: at.z}); }
+    for (const c of state.cartons) if (c.where === 'held') { const at = S.nav.nearest(c.x, c.z, 4) || {x: 4, z: 2.4}; delete c.by; delete c.who; Object.assign(c, {where: 'floor', rack: null, x: at.x, z: at.z}); }
     state.cartons = state.cartons.filter((c) => c.kind === 'furniture' || c.qty > 0);
     for (const bag of Object.values(state.bags)) for (const item of bag) S.returnItem(item, 0, -2);
     for (const load of Object.values(state.carry)) for (const s of load) if (s.qty > 0) S.returnStock(s.product, s.qty, 0, -2);
@@ -123,7 +127,7 @@ export function createSim({state, bus, rng, cards}) {
       for (const k of Object.keys(run.offers)) delete run.offers[k];
       for (const p of run.crew) S.crewDrop(p);
       run.crew.length = 0;
-      for (const c of Object.values(run.counters)) if (c.operator !== 'player') c.operator = null;
+      for (const c of Object.values(run.counters)) if (!S.isPlayer(c.operator)) c.operator = null;
       state.phase = 'report'; state.open = false;
       S.stat('days');
       const report = S.closeBooks();
@@ -151,9 +155,9 @@ export function createSim({state, bus, rng, cards}) {
     relocate() {
       const can = sim.canRelocate();
       if (!can.ok) return no(can.reason);
-      for (const f of state.furniture) for (const c of f.cards) if (c) S.gainRef(c);
+      for (const f of state.furniture) for (const c of f.cards) if (c) S.returnRef(c);
       for (const f of state.furniture) for (const k of f.extra?.out || []) S.gainCard(k);
-      for (const c of state.cartons) { for (const k of c.contents?.cards || []) if (k) S.gainRef(k); for (const k of c.contents?.extra?.out || []) S.gainCard(k); }
+      for (const c of state.cartons) { for (const k of c.contents?.cards || []) if (k) S.returnRef(k); for (const k of c.contents?.extra?.out || []) S.gainCard(k); }
       for (const p of run.crew) S.crewDrop(p);
       run.crew.length = 0; run.customers.length = 0;
       const oldF = state.furniture.map((f) => f.uid), oldC = state.cartons.map((c) => c.uid);
@@ -179,6 +183,6 @@ export function createSim({state, bus, rng, cards}) {
     topRank: TOP_RANK,
   });
   Object.defineProperty(sim, '_test', {value: S, enumerable: false});    // the test suite looks inside; nothing else should
-  wake();
+  if (S.copy) S.nav.rebuild(); else wake();
   return sim;
 }

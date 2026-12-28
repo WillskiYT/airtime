@@ -67,7 +67,7 @@ export function installCheckout(S) {
     const c = run.counters[uid];
     delete run.counters[uid];
     for (const id of [c.customerId, ...c.queue]) { const p = S.customer(id); if (p) { p.lineUid = null; p.do = 'line'; } }
-    if (c.operator && c.operator !== 'player') S.crewLostCounter(c.operator);
+    if (c.operator && !S.isPlayer(c.operator)) S.crewLostCounter(c.operator);
   }
   // A counter moved: whoever was paying steps back to the front of the line and is served again.
   S.linesLayoutChanged = () => {
@@ -212,7 +212,7 @@ export function installCheckout(S) {
   const atTill = (uid, phase) => {
     const c = run.counters[uid];
     if (!c) return 'That is not a counter';
-    if (c.operator !== 'player') return 'Step behind the counter first';
+    if (c.operator !== S.me()) return 'Step behind the counter first';
     if (!c.customerId) return 'Nobody is waiting here';
     if (c.phase !== phase) return phase === 'scan' ? 'Everything is scanned. Take the payment' : 'Scan everything first';
     return null;
@@ -222,11 +222,12 @@ export function installCheckout(S) {
     manCounter(uid, who) {
       const c = run.counters[uid];
       if (!c) return no('That is not a counter');
-      if (who === null || who === undefined) { if (c.operator === 'player') c.operator = null; return yes(); }
+      if (who === null || who === undefined) { if (c.operator === S.me()) c.operator = null; return yes(); }
       if (who !== 'player') return no('Give crew a job from the crew tab');
-      for (const o of Object.values(run.counters)) if (o.operator === 'player') o.operator = null;
+      if (S.isPlayer(c.operator) && c.operator !== S.me() && !run.away.has(c.operator)) return no('Someone is already working there');
+      for (const o of Object.values(run.counters)) if (o.operator === S.me()) o.operator = null;
       if (c.operator) S.crewLostCounter(c.operator);
-      c.operator = 'player';
+      c.operator = S.me();
       return yes();
     },
     scan(uid, i) {

@@ -7,7 +7,7 @@ export function createRegister({sim, audio, toast}) {
   const counter = () => sim.runtime.counters[uid];
   const reset = () => { entry = 0; given = []; };
   const total = () => given.reduce((a, b) => a + b, 0);
-  const settle = (r) => { if (r.ok) reset(); else { toast(r.reason, 'warn'); audio.play('deny'); } return r; };
+  const settle = (r) => { if (r.pending) return r; if (r.ok) reset(); else { toast(r.reason, 'warn'); audio.play('deny'); } return r; };
   // The fewest chips that still make up what is owed, largest first.
   const nextChip = () => { const c = counter(), left = c ? c.changeDue - total() : 0; return CHIPS.find((v) => v <= left) || null; };
 

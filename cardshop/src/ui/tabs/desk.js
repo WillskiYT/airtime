@@ -49,8 +49,8 @@ export function gradingTab(env) {
         h('div.row.sm', null, h('span.grow', null, 'As a slab'), h('b', null, `${fmtShort(slab(key, lo))} to ${fmtShort(slab(key, hi))}`))));
   }
   function send() {
-    const s = lab, r = sim.gradeSend(keys, s.id);
-    if (env.run(r, {text: `${plural(keys.length, 'card')} sent, back on day ${r.dueDay}`})) { keys = []; open = 0; env.redraw(); }
+    const s = lab;
+    env.ask(() => sim.gradeSend(keys, s.id), (r) => { if (env.run(r, {text: `${plural(keys.length, 'card')} sent, back on day ${r.dueDay}`})) { keys = []; open = 0; env.redraw(); } });
   }
   async function choose() {
     const got = await env.ui.openBinder({select: {title: 'Cards to grade', label: 'Look at these', max: 20, keys}});
@@ -67,7 +67,7 @@ export function gradingTab(env) {
       if (!lab || !labOpen(lab)) lab = [...labs].reverse().find(labOpen) || labs[0];
       const q = keys.length ? sim.gradeQuote(keys, lab.id) : null, locked = !labOpen(lab);
       return h('div.pad.stack', {style: {height: '100%'}},
-        ready.length > 0 && h('div.box.row', {key: 'r', style: {'border-color': 'var(--amber)'}}, ic('grading', 1.5), h('b.grow', null, `${plural(ready.reduce((n, g) => n + g.keys.length, 0), 'card')} back from the lab`), btn('Open the parcel', () => { const r = sim.gradeCollect(); if (env.run(r, {sound: 'graded'})) { back = [...r.cards].sort((a, b) => b.value - a.value); env.redraw(); } }, {cls: 'go small', snd: 'none'})),
+        ready.length > 0 && h('div.box.row', {key: 'r', style: {'border-color': 'var(--amber)'}}, ic('grading', 1.5), h('b.grow', null, `${plural(ready.reduce((n, g) => n + g.keys.length, 0), 'card')} back from the lab`), btn('Open the parcel', () => env.ask(() => sim.gradeCollect(), (r) => { if (env.run(r, {sound: 'graded'})) { back = [...r.cards].sort((a, b) => b.value - a.value); env.redraw(); } }), {cls: 'go small', snd: 'none'})),
         back && h('div.box.stack.tight', {key: 'b'}, h('div.row', null, h('h3.grow', null, 'Your results'), btn('Done', () => { back = null; env.redraw(); }, {cls: 'small'})), h('div.tiles', {style: {'--t': '9rem'}}, back.map((c) => h('div.tile', {key: String(c.uid), class: c.grade >= 9 ? 'on' : ''}, env.cardPic(c.key, {grade: c.grade, w: 260, cls: 'card'}), h('span', null, h('b', null, `Grade ${c.grade}`), h('small', null, `${fmtShort(c.raw)} to ${fmtShort(c.value)}`)))))),
         h('div.row.wrap', {key: 'h'}, h('h3.grow', null, keys.length ? `${plural(keys.length, 'card')} on the desk` : 'Choose cards to send'), btn(keys.length ? 'Change cards' : 'Choose from the binder', choose, {cls: keys.length ? 'small' : 'go small', ic: 'card'})),
         keys.length ? h('div.cols', {key: 'c'}, h('div.stack.tight', null, loupe(keys[open]), h('div.minis', null, keys.map((k, i) => h('button.mini', {key: `${k}:${i}`, type: 'button', class: i === open ? 'at' : '', onclick: () => { open = i; env.redraw(); }, 'aria-label': `Inspect ${env.info(k).name}`, 'aria-pressed': String(i === open)}, env.cardPic(k, {w: 120}))))),

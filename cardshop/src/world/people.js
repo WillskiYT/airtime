@@ -151,6 +151,7 @@ export function createCrowd(parent, data, {maxAniso = 4} = {}) {
     const h = hashOf(p.look?.seed ?? p.id), crew = p.kind === 'crew' || p.kind === 'staff', used = {};
     for (const v of views.values()) used[v.body] = (used[v.body] || 0) + 1;
     let body = crew && STAFF[p.id];
+    if (!body && p.kind === 'mate') body = cast[h % cast.length];              // friends look the same on every screen
     if (!body) { const low = Math.min(...cast.map((c) => used[c] || 0)), free = cast.filter((c) => (used[c] || 0) === low); body = free[h % free.length]; }
     return {h32: h, crew, body, g: body?.[0] || 'm', seedf: (h % 1000) / 1000, scale: 1 + Math.max(-0.035, Math.min(0.035, ((p.look?.scale || 1) - 1) * 0.35)), layers: [], qw: new Float32Array(B * 4), pw: new Float32Array(B * 3)};
   }

@@ -61,11 +61,12 @@ export function createBench(env) {
     env.redraw();
   }
   function fuse() {
-    const r = sim.fuse([...five]);
-    if (!env.run(r)) return;
-    env.audio.play('fuse', {excitement: cards.excitement(r.key)});
-    made = {key: r.key, isNew: r.isNew, id: (made?.id || 0) + 1}; five = [];
-    env.redraw();
+    env.ask(() => sim.fuse([...five]), (r) => {
+      if (!env.run(r)) return;
+      env.audio.play('fuse', {excitement: cards.excitement(r.key)});
+      made = {key: r.key, isNew: r.isNew, id: (made?.id || 0) + 1}; five = [];
+      env.redraw();
+    });
   }
   function fusing() {
     const list = pool(), next = cards.FINISHES[finish + 1];
@@ -105,7 +106,7 @@ export function createBot(env) {
       h('div.stack.tight', null, h('h3', null, 'Load packs'), byKind.length ? byKind.map(({p, list}) => h('div.row', {key: p}, env.porthole(p), h('span.grow', null, h('b', null, PRODUCT[p].name), h('small', null, `${list.reduce((n, c) => n + c.qty, 0)} packs in ${plural(list.length, 'carton')}`)),
         btn('Load', () => { let r = null, n = 0; for (const c of list) { const x = sim.loadBot(uid, c.uid); if (!x.ok) { r ||= x; break; } n += x.loaded; r = x; } env.run(n ? {ok: true} : r, {sound: 'load', text: `${plural(n, 'pack')} loaded`}); }, {cls: 'small', disabled: load >= t.hopper, snd: 'none'})))
         : h('p.sm.mut', null, 'Bring a carton of boosters inside, off the rack, and it shows up here.')),
-      h('div.row', null, h('h3.grow', null, out.length ? `${plural(out.length, 'card')} waiting` : got ? 'Last batch' : 'No cards waiting'), btn('Collect cards', () => { const r = sim.collectBot(uid); if (env.run(r, {sound: 'collect'})) { got = r.keys.map((k, i) => ({k, v: r.values?.[i] ?? env.worth(k), fresh: r.isNew?.[i]})).sort((a, b) => b.v - a.v); env.redraw(); } }, {cls: 'go', disabled: !out.length, snd: 'none'})),
+      h('div.row', null, h('h3.grow', null, out.length ? `${plural(out.length, 'card')} waiting` : got ? 'Last batch' : 'No cards waiting'), btn('Collect cards', () => env.ask(() => sim.collectBot(uid), (r) => { if (env.run(r, {sound: 'collect'})) { got = r.keys.map((k, i) => ({k, v: r.values?.[i] ?? env.worth(k), fresh: r.isNew?.[i]})).sort((a, b) => b.v - a.v); env.redraw(); } }), {cls: 'go', disabled: !out.length, snd: 'none'})),
       got && h('div.stack.tight', null, h('span.sm.mut', null, `${plural(got.length, 'card')} worth ${fmt(got.reduce((n, g) => n + g.v, 0))}, ${got.filter((g) => g.fresh).length} new`),
         h('div.minis', null, got.slice(0, 84).map((g, i) => h('div.mini', {key: `${g.k}:${i}`, class: g.fresh ? 'new' : ''}, env.cardPic(g.k, {w: 120}), fmtShort(g.v)))))));
   }

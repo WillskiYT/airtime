@@ -27,6 +27,7 @@ export function createStations(env) {
     if (env.canFinish()) return btn('Finish the day', () => { env.shut('console'); env.finishDay(); }, {cls: 'go small'});
     if (state.phase === 'closing') return h('span.sm.mut', null, 'Last visitors are leaving');
     if (state.phase === 'open') return btn('Close up', () => env.run(sim.setOpen(false)), {cls: 'small'});
+    if (state.phase === 'report' && sim.remote) return h('span.sm.mut', null, 'Waiting for the host');
     if (state.phase === 'report') return btn(`Start day ${state.day + 1}`, () => { env.ui.close(); env.nextDay(); }, {cls: 'go small'});
     if (state.phase === 'prep') return btn('Open the shop', () => env.run(sim.setOpen(true)), {cls: 'ok small'});
     return null;

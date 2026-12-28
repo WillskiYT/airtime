@@ -57,13 +57,13 @@ export function installCalendar(S) {
   const tour = () => (state.event?.day === state.day ? state.event.tour : null);
   S.tournamentOpponent = () => {
     const t = tour();
-    if (!t || t.over) return no('You are not in a tournament');
+    if (!t || t.over || (t.who || null) !== S.actor) return no('You are not in a tournament');
     const final = t.round === TOURNAMENT_ROUNDS, skill = Math.min(0.97, 0.25 + 0.14 * t.round + state.level * 0.011);
     return yes({round: t.round, rounds: TOURNAMENT_ROUNDS, opponent: S.makeOpponent(`cup:${state.day}:${t.round}`, final ? RIVAL.name : null, skill, final ? RIVAL.look : null)});
   };
   S.tournamentResult = ({won, draw, left}) => {
     const t = tour(), e = S.eventNow();
-    if (!t || t.over) return no('You are not in a tournament');
+    if (!t || t.over || (t.who || null) !== S.actor) return no('You are not in a tournament');
     if (draw && !left) return yes({again: true, round: t.round});        // a drawn round is simply played again
     if (won) { state.duel.wins++; state.duel.rank += 2; S.addXp(20 + state.level * 3); if (++t.round <= TOURNAMENT_ROUNDS) return yes({round: t.round}); }
     else { if (left) S.mood(-0.02); else state.duel.losses++; }
@@ -141,9 +141,9 @@ export function installCalendar(S) {
       const e = S.eventNow();
       if (!e.tournament) return no('There is no tournament today');
       if (state.phase !== 'open') return no('Doors have to be open');
-      if (state.event.tour) return no(state.event.tour.over ? 'You are out of this one' : 'You are already in');
+      if (state.event.tour) return no((state.event.tour.who || null) !== S.actor ? 'Someone from this shop is already playing' : state.event.tour.over ? 'You are out of this one' : 'You are already in');
       if (!S.spend(e.tournament.entry, 'event')) return no(`Entry costs ${fmt(e.tournament.entry)}`);
-      state.event.tour = {round: 1, over: false};
+      state.event.tour = {round: 1, over: false, ...(S.actor ? {who: S.actor} : {})};
       return yes({rounds: TOURNAMENT_ROUNDS, prize: e.tournament.prize});
     },
     contracts: () => state.contracts.map((c) => ({...c, needs: c.needs.map((n) => ({...n, have: Math.min(n.qty, has(n))})), ready: c.needs.every((n) => has(n) >= n.qty)})),

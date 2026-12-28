@@ -25,12 +25,13 @@ export function createOffer(env) {
     const o = O();
     if (!o) return env.shut('offer');
     if (r.accept && o.kind !== 'buy' && o.ask > state.money) return env.run({ok: false, reason: 'You cannot pay that much right now'});
-    const res = sim.respond(id, r);
-    if (!res.ok) { env.run(res); return; }
-    if (res.result === 'countered') { bid = null; reply = `They meet you part of the way: ${fmt(res.ask)}`; env.audio.play('hmm'); env.redraw(); return; }
-    env.shut('offer');
-    if (res.result === 'accepted') { env.audio.play('deal'); env.toast(res.price && o.kind !== 'trade' ? `Deal at ${fmt(res.price)}` : 'Deal done', 'good'); }
-    else env.toast(res.result === 'left' ? 'They have had enough and walked off' : 'Maybe next time', 'info');
+    env.ask(() => sim.respond(id, r), (res) => {
+      if (!res.ok) { env.run(res); return; }
+      if (res.result === 'countered') { bid = null; reply = `They meet you part of the way: ${fmt(res.ask)}`; env.audio.play('hmm'); env.redraw(); return; }
+      env.shut('offer');
+      if (res.result === 'accepted') { env.audio.play('deal'); env.toast(res.price && o.kind !== 'trade' ? `Deal at ${fmt(res.price)}` : 'Deal done', 'good'); }
+      else env.toast(res.result === 'left' ? 'They have had enough and walked off' : 'Maybe next time', 'info');
+    });
   }
   const say = () => { if (bid != null) answer({counter: bid}); };
 

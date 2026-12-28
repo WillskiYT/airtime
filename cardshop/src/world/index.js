@@ -143,7 +143,7 @@ export function createWorld({renderer, state, sim, bus, cards, settings = {}}) {
   const gift = (p, offer) => {
     if (offer) return offer.gives?.length ? 'cards' : 'open';
     if (p.anim !== 'pay') return null;
-    for (const c of Object.values(sim?.runtime?.counters || {})) if (c.customerId === p.id) return c.method === 'tap' ? 'card' : c.operator === 'player' ? null : 'chips';
+    for (const c of Object.values(sim?.runtime?.counters || {})) if (c.customerId === p.id) return c.method === 'tap' ? 'card' : c.operator === (sim.me?.() || 'player') ? null : 'chips';
     return null;
   };
   const near = (p) => Math.abs(p.x) < 1.5 && Math.abs(p.z) < 1.7;
@@ -152,7 +152,7 @@ export function createWorld({renderer, state, sim, bus, cards, settings = {}}) {
     let door = near(camera.position);
     const run = sim?.runtime || {}, offers = run.offers || {}, queue = [];
     crowd.begin(camera); bubbles.begin(); contents.carry.begin();
-    for (const list of [run.customers || [], run.crew || []]) for (const p of list) {
+    for (const list of [run.customers || [], run.crew || [], run.mates || []]) for (const p of list) {
       const v = crowd.draw(p, dt, t, seatOf(p), gift(p, offers[p.id])), top = crowd.height(v);
       if (near(p)) door = true;
       if (!v.y) shadows.push(v.x, 0.014, v.z, 0.66 * v.scale, CELL.shadow, 0.02, 0.018, 0.016, 0.6, 1);

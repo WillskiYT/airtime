@@ -30,7 +30,7 @@ export const when = (t) => { if (!t) return ''; const m = Math.round((Date.now()
 const KEYS = [['Walk', 'W', 'A', 'S', 'D'], ['Run', 'Shift'], ['Use or pick up', 'E'], ['Stock, hold to repeat', 'LMB'], ['Take stock back', 'RMB'], ['Rip a pack', 'F'], ['Put down', 'Q'], ['Turn a piece', 'R'], ['Change a price, on the shelf', 'Wheel'], ['Handheld', 'Tab'], ['Its pages', '1', '9'], ['Work its screen', 'Arrows', 'Enter'], ['Market price, or 10% above', 'E', 'C'], ['Binder', 'B'], ['Menu', 'Esc'], ['Scan next, at the counter', 'Space'], ['Finish the day', 'Enter']];
 
 export function createMenu(env) {
-  const {state, settings, actions, layer} = env;
+  const {state, settings, actions, layer} = env, remote = env.sim.remote;
   let view = 'main', code = '', copied = '', sure = null, late = 0;
   addEventListener('resize', () => applyLook(settings, layer));
 
@@ -57,29 +57,30 @@ export function createMenu(env) {
   }
   function save(n) { sure = null; const ok = actions.save(n); if (ok === false) env.toast('This browser is not keeping saves. Use "Copy your save" instead.', 'warn'); else env.audio.play('save'); env.redraw(); }
 
-  const go = (v) => () => { view = v; copied = ''; sure = null; if (v === 'export') code = exportSave(state); env.redraw(); layer.querySelector('.hh-body')?.scrollTo?.(0, 0); };
+  const go = (v) => () => { view = v; copied = ''; sure = null; env.friends.reset(); if (v === 'export') code = exportSave(state); env.redraw(); layer.querySelector('.hh-body')?.scrollTo?.(0, 0); };
   const VIEWS = {
-    main: () => h('div.stack.tight.menu', {key: 'main'}, h('p.mut', null, `Day ${state.day}, rank ${state.level}. The shop is paused.`),
-      btn('Back to the shop', () => env.shut('menu'), {cls: 'go', focus: true}), btn('Save', go('save'), {ic: 'save'}), btn('Settings', go('settings'), {ic: 'gear'}), btn('Controls', go('keys'), {ic: 'info'}), btn('Copy your save', go('export'), {ic: 'copy'}),
-      btn(env.tutorial.running() ? 'Turn the guide off' : 'Start the guide again', () => { if (env.tutorial.running()) env.tutorial.stop(); else env.tutorial.restart(); env.redraw(); }, {ic: 'goals'}),
-      sure === 'quit' ? h('div.box.stack.tight', {key: 'q'}, h('span', null, 'Your shop is saved first, then you return to the title screen.'), h('div.row', null, btn('Save and leave', () => actions.quit(), {cls: 'go small'}), btn('Stay', go('main'), {cls: 'small'})))
+    main: () => h('div.stack.tight.menu', {key: 'main'}, h('p.mut', null, `Day ${state.day}, rank ${state.level}. ${actions.coop.net?.live ? 'The shop carries on while others are here.' : 'The shop is paused.'}`),
+      btn('Back to the shop', () => env.shut('menu'), {cls: 'go', focus: true}), btn(remote ? 'Who is here' : 'Play with friends', go('friends'), {ic: 'people'}), !remote && btn('Save', go('save'), {ic: 'save'}), btn('Settings', go('settings'), {ic: 'gear'}), btn('Controls', go('keys'), {ic: 'info'}), !remote && btn('Copy your save', go('export'), {ic: 'copy'}),
+      !remote && btn(env.tutorial.running() ? 'Turn the guide off' : 'Start the guide again', () => { if (env.tutorial.running()) env.tutorial.stop(); else env.tutorial.restart(); env.redraw(); }, {ic: 'goals'}),
+      sure === 'quit' ? h('div.box.stack.tight', {key: 'q'}, h('span', null, remote ? 'You go back to the title screen. Your cards are kept here for next time.' : actions.coop.net?.live ? 'Your shop is saved first. Everyone else is sent home.' : 'Your shop is saved first, then you return to the title screen.'), h('div.row', null, btn(remote ? 'Leave' : 'Save and leave', () => actions.quit(), {cls: 'go small'}), btn('Stay', go('main'), {cls: 'small'})))
         : btn('Leave to the title screen', () => { sure = 'quit'; env.redraw(); }, {key: 'q0', ic: 'door'})),
     save: () => h('div.stack', {key: 'save'}, h('p.mut', null, 'The shop also saves itself every 90 seconds and every morning.'), [1, 2, 3].map((n) => {
       const i = saveInfo(n), other = i && i.shopName !== state.shopName;
       return h('div.box.row', {key: String(n)}, h('b.badge', null, `${n}`), h('span.grow', null, h('b.cut', {style: {display: 'block'}}, i ? i.shopName : 'Empty slot'), h('small', null, i ? `${slotText(i)}, saved ${when(i.savedAt)}` : 'Nothing saved here yet')),
         sure === n ? [btn('Replace it', () => save(n), {key: 'y', cls: 'bad small'}), btn('Keep it', () => { sure = null; env.redraw(); }, {key: 'n', cls: 'small'})] : btn('Save here', () => { if (other) { sure = n; env.redraw(); } else save(n); }, {key: 's', cls: 'small go', snd: 'none'}));
     })),
+    friends: () => env.friends.page(),
     settings: () => h('div', {key: 'settings'}, settingsView(settings, change)),
     keys: () => h('div.kv', {key: 'keys', style: {gap: '.55rem 1rem', 'align-items': 'center'}}, KEYS.flatMap(([n, ...k]) => [h('span', {key: n}, n), h('span.row', {key: `${n}k`, style: {gap: '.3rem', 'justify-content': 'flex-end'}}, k.map((x) => keycap(x)))])),
     export: () => h('div.stack', {key: 'export'}, h('p', null, 'This code is your whole shop. Keep it somewhere safe, then paste it on the title screen to carry on, here or on another computer.'),
       h('textarea.code', {readonly: true, rows: 6, spellcheck: 'false', 'aria-label': 'Save code', value: code, onfocus: (e) => e.target.select(), style: {width: '100%', 'word-break': 'break-all', resize: 'none'}}), h('div.row.wrap', null, btn('Copy', copy, {cls: 'go', ic: 'copy'}), h('b', {role: 'status'}, copied))),
   };
-  const NAMES = {main: state.shopName, save: 'Save', settings: 'Settings', keys: 'Controls', export: 'Copy your save'};
+  const NAMES = {main: state.shopName, save: 'Save', friends: env.sim.remote ? 'Who is here' : 'Play with friends', settings: 'Settings', keys: 'Controls', export: 'Copy your save'};
   return {
     open(v = 'main') {
       view = v; sure = null; copied = '';
       env.open('menu', {label: 'Menu', pause: true, close: () => { actions.applySettings?.(); },
-        view: () => env.panel(view === 'main' ? '27rem' : '38rem', env.head(NAMES[view], 'menu', view === 'main' ? 'menu' : 'gear', view !== 'main' && btn('Back', go('main'), {cls: 'small', ic: 'left'})), VIEWS[view]()),
+        view: () => env.panel(view === 'main' ? '27rem' : '38rem', env.head(NAMES[view], 'menu', view === 'main' ? 'menu' : view === 'friends' ? 'people' : 'gear', view !== 'main' && btn('Back', go('main'), {cls: 'small', ic: 'left'})), VIEWS[view]()),
         key: (e) => { if (e.code === 'Escape' && view !== 'main') { go('main')(); return true; } return false; }});
     },
     deleteSave,

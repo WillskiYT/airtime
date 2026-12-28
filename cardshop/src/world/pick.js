@@ -48,7 +48,7 @@ export function createPicker({state, sim, contents, crowd, station, hand, dish =
       if (at >= 0 && Math.abs(x) < CW / 2 + 0.045 && v > -0.03 && v < CH + 0.025) offer(at, 'cardSlot', i);
     });
     t.rackSlots.forEach((q, i) => offer(box(lo, ld, q.x - 0.3, q.x + 0.3, q.y - 0.05, q.y + CARTON[1] + 0.04, -0.29, 0.31), 'rackSlot', i));
-    if (f.type === 'counter' && sim?.runtime?.counters?.[f.uid]?.operator === 'player') {
+    if (f.type === 'counter' && sim?.runtime?.counters?.[f.uid]?.operator === (sim.me?.() || 'player')) {
       let near = Infinity, part = null; const got = (q, name) => { if (q >= 0 && q < near) { near = q; part = name; } }, D = TILL.dish, B = TILL.hand;
       for (const [m, list] of SLOPES) { so.copy(lo).applyMatrix4(m); sd.copy(ld).transformDirection(m); if (sd.z > -EPS) continue; const q = (0.006 - so.z) / sd.z, x = so.x + sd.x * q, y = so.y + sd.y * q; for (const [name, a, b, w2, h2] of list) if (Math.abs(x - a) <= w2 && Math.abs(y - b) <= h2) got(q, name); }
       const onDish = box(lo, ld, D.x - D.w / 2, D.x + D.w / 2, 0.99, 1.03, D.z - D.d / 2, D.z + D.d / 2); let chip = null; for (const c of dish()) { const q = (c.y + 0.004 - lo.y) / ld.y; if (q > 0 && Math.abs(lo.x + ld.x * q - c.x) < c.r && Math.abs(lo.z + ld.z * q - c.z) < c.r && (!chip || c.y > chip.y)) chip = c; } got(onDish, chip ? `tray:${chip.v}` : 'tray'); got(box(lo, ld, B.x - B.r, B.x + B.r, B.y - 0.14, B.y + 0.12, B.z - 0.1, B.z + 0.12), 'hand');
