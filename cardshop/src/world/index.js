@@ -225,7 +225,7 @@ export function createWorld({renderer, state, sim, bus, cards, settings = {}}) {
       const door = drawPeople(dt);
       suction(dt);
       shadows.end(); lights.end();
-      station.update(dt, door); space.update(dt, camera); till.update(dt, t);
+      station.update(dt, door); space.calm = !!settings.calmSky; space.update(dt, camera); till.update(dt, t);
       const moved = dt > 0 && Math.hypot(camera.position.x - camX, camera.position.z - camZ) / dt > 0.4; camX = camera.position.x; camZ = camera.position.z;
       hand.update(dt, t, moved); camera.updateMatrixWorld();
       light.update(dt, camera, quality.shadow > 1024);

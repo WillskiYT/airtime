@@ -1,13 +1,15 @@
 // Everything outside the glass. The shop sits on the rim of a gravity ring, so the sky slowly rolls past the window:
-// stars, a ringed gas giant with moons, and the sister ring, which turns with us and therefore stands still.
-// All of it is generated here. The spin is far slower than real physics would need, so nobody gets motion sick.
+// stars and a ringed gas giant with moons. Our own ring arches overhead, seen through the concourse roof. It turns with us,
+// so it stands still in the view while space spins behind it. All of it is generated here. The spin is slower than real
+// physics would need, and a setting slows it further for anyone it makes dizzy.
 import * as THREE from 'three';
 
-const ROLL = Math.PI * 2 / 420;                                             // sky: one turn in seven minutes
+const ROLL = Math.PI * 2 / 100, CALM = Math.PI * 2 / 420;                   // one turn of our ring, normal and slow, per second
 const SPIN = Math.PI * 2 / 240;                                             // planet: one day in four minutes
 const INNER = 1.42, OUTER = 2.35;                                           // rings, in planet radii
-const OURS = 92;                                                            // radius of the ring we stand on; both wheels share one axle
-const SISTER = {r: 107, z: 128, half: 7, deep: 9};                          // the other wheel: radius, distance, half width, thickness
+// The ring we stand on: hub height, middle, half width, how far the hull reaches below the floor and above it, and the angle
+// on either side of us that station.js builds itself.
+const OURS = {y: 92, z: -4, half: 13, under: 1.6, over: 6.4, gap: 0.205};
 
 const NOISE = `
 float hash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
@@ -28,7 +30,7 @@ float density(float r) {
 const END = 'gl_FragColor = vec4(c, a);\n#include <colorspace_fragment>';
 
 export function createSky(scene, detail = 2200) {
-  const g = new THREE.Group(), roll = new THREE.Group(); g.name = 'space'; g.add(roll);
+  const g = new THREE.Group(), roll = new THREE.Group(); g.name = 'space';
   const axis = new THREE.Vector3(0, Math.sin(0.085), Math.cos(0.085)).normalize();        // what the sky turns around: out of the window, a little up
   const sunLocal = new THREE.Vector3(0.80, 0.42, -0.62).normalize(), uSun = {value: sunLocal.clone()}, uTime = {value: 0};
 
@@ -50,7 +52,7 @@ vec3 c = vec3(0.0012, 0.0017, 0.0032) + vec3(0.030, 0.026, 0.030) * band * smoot
   stars.renderOrder = -9; stars.name = 'stars';
 
   // Planet, rings and moons share one tilted frame. Light and shadow are worked out there, in planet radii.
-  const world = new THREE.Group(), R = 29; world.name = 'planet';
+  const world = new THREE.Group(), R = 33; world.name = 'planet';
   world.position.copy(axis).multiplyScalar(262).add(new THREE.Vector3(-8, 3, 0)); world.scale.setScalar(R); world.rotation.set(0.24, 0.3, -0.36);
   const uLit = {value: new THREE.Vector3()}, uEye = {value: new THREE.Vector3()}, u = {uLit, uEye, uTime};
   const vs = 'varying vec3 p, o; uniform mat4 uTurn; void main() { p = (uTurn * vec4(position, 1.0)).xyz; o = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0); }';
@@ -92,51 +94,50 @@ vec3 c = mix(vec3(0.20, 0.18, 0.17), vec3(0.52, 0.50, 0.47), m) * (1.0 - pit * 0
   moons.renderOrder = -8; moons.frustumCulled = false; moons.name = 'moons';
   world.add(ball, rings, moons);
 
-  // The sister ring: same spin as ours, so it hangs still while the sky turns behind it.
-  const wheel = new THREE.Group(), {r, z, half, deep} = SISTER; wheel.name = 'sister ring'; wheel.position.set(0, OURS, z);
-  const hull = new THREE.ShaderMaterial({uniforms: {uSun, uTime}, vertexShader: `varying vec3 n, w, o; void main() { mat4 m = modelMatrix;
+  // Our own ring. Its floor is at y = 0 under the shop and curves up on both sides until it meets again far overhead.
+  const ring = new THREE.Group(), {y: hubY, z, half, under, over, gap} = OURS, out = hubY + under, inn = hubY - over; ring.name = 'our ring';
+  const hull = new THREE.ShaderMaterial({uniforms: {uSun}, vertexShader: `varying vec3 n, d; void main() { mat4 m = modelMatrix;
 #ifdef USE_INSTANCING
   m = m * instanceMatrix;
 #endif
-  o = position; n = normalize(mat3(m) * normal); vec4 q = m * vec4(position, 1.0); w = q.xyz; gl_Position = projectionMatrix * viewMatrix * q; }`,
-    fragmentShader: `varying vec3 n, w, o; uniform vec3 uSun; uniform float uTime; ${NOISE}
+  n = normalize(mat3(m) * normal); vec4 q = m * vec4(position, 1.0); d = q.xyz - vec3(0.0, ${hubY.toFixed(1)}, ${z.toFixed(1)}); gl_Position = projectionMatrix * viewMatrix * q; }`,
+    fragmentShader: `varying vec3 n, d; uniform vec3 uSun; ${NOISE}
 void main() {
-  vec3 N = normalize(n), d = w - vec3(0.0, ${OURS.toFixed(1)}, ${z.toFixed(1)}); float a = 1.0, rad = length(d.xy), at = atan(d.x, -d.y) * ${r.toFixed(1)}, l = max(0.0, dot(N, uSun));
-  vec2 cell = vec2(at / 3.2, abs(N.z) > 0.6 ? rad / 3.0 : d.z / 3.5), f = abs(fract(cell) - 0.5); float seam = smoothstep(0.5, 0.47, max(f.x, f.y)), tone = hash(vec3(floor(cell), 2.0));
-  vec3 c = mix(vec3(0.10, 0.105, 0.115), vec3(0.22, 0.22, 0.225), tone) * mix(0.45, 1.0, seam) * (l * 1.5 + 0.045);
-  if (rad > ${(r - deep).toFixed(1)} && abs(N.z) > 0.6) {                                                               // decks of lit windows along the rim
-    vec2 q = vec2(at / 1.15, (rad - ${(r - deep).toFixed(1)}) / 2.25), i = floor(q), g = fract(q); float h = hash(vec3(i, 5.0)), block = noise(vec3(i.x * 0.07, i.y * 3.0, 1.0));
-    float pane = step(0.18, g.x) * step(g.x, 0.82) * step(0.30, g.y) * step(g.y, 0.72), on = step(0.62 - block * 0.45, h);
-    c = mix(c, mix(vec3(1.0, 0.70, 0.40), vec3(0.62, 0.80, 1.0), step(0.86, hash(vec3(i, 9.0)))) * (0.35 + h * 0.75), pane * on);
+  vec3 N = normalize(n); float a = 1.0, rad = length(d.xy), at = atan(d.x, -d.y) * ${hubY.toFixed(1)}, l = max(0.0, dot(N, uSun)), side = step(0.6, abs(N.z));
+  vec2 cell = vec2(at / 3.2, mix(d.z / 3.25, rad / 2.6, side)), f = abs(fract(cell) - 0.5); float seam = smoothstep(0.5, 0.47, max(f.x, f.y)), tone = hash(vec3(floor(cell), 2.0));
+  vec3 c = mix(vec3(0.10, 0.105, 0.115), vec3(0.23, 0.23, 0.235), tone) * mix(0.45, 1.0, seam) * (l * 1.5 + 0.06);
+  if (rad > ${(inn - 0.3).toFixed(1)}) {                                                     // lit decks on the sides, glass roofs like ours on the inside
+    float v = mix(d.z / 2.1, (rad - ${inn.toFixed(1)}) / 2.6, side); vec2 q = vec2(at / mix(2.4, 1.15, side), v), i = floor(q), g = fract(q);
+    float h = hash(vec3(i, 5.0 + side)), block = noise(vec3(i.x * 0.09, i.y * 3.0, 1.0)), pane = step(0.14, g.x) * step(g.x, 0.86) * step(0.26, g.y) * step(g.y, 0.74), on = step(0.66 - block * 0.45, h);
+    c = mix(c, mix(vec3(1.0, 0.70, 0.40), vec3(0.62, 0.80, 1.0), step(0.80, hash(vec3(i, 9.0)))) * (0.30 + h * 0.65), pane * on);
   }
   ${END}
 }`});
-  const P = [[r - deep, -half], [r - 1.2, -half], [r, -half + 1.4], [r, half - 1.4], [r - 1.2, half], [r - deep, half], [r - deep, -half]].map(([x, y]) => new THREE.Vector2(x, y));
-  const shape = []; for (let i = 1; i < P.length; i++) shape.push(new THREE.LatheGeometry([P[i - 1], P[i]], 144).rotateX(Math.PI / 2));       // one strip each keeps the edges crisp
-  for (const s of shape) wheel.add(new THREE.Mesh(s, hull));
-  const hubs = [[9, 9, 34, 0], [13, 13, 10, 0], [5, 9, 9, 21.5], [9, 5, 9, -21.5]];
-  for (const [a, b, h, at] of hubs) { const m = new THREE.Mesh(new THREE.CylinderGeometry(a, b, h, 32).rotateX(Math.PI / 2), hull); m.position.z = at; wheel.add(m); }
-  const SPOKES = 6, arm = r - deep - 11, spokes = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), hull, SPOKES * 9), M = new THREE.Matrix4(), T = new THREE.Matrix4(); let n = 0;
+  const P = [[inn, -half], [out, -half], [out, half], [inn, half], [inn, -half]].map(([x, y]) => new THREE.Vector2(x, y));
+  for (let i = 1; i < P.length; i++) ring.add(new THREE.Mesh(new THREE.LatheGeometry([P[i - 1], P[i]], 180, gap, Math.PI * 2 - gap * 2).rotateX(Math.PI / 2), hull));      // one strip per side keeps the edges crisp
+  for (const [a, b, h, k] of [[8, 8, 30, 0], [11.5, 11.5, 9, 0], [4.5, 8, 8, 19], [8, 4.5, 8, -19]]) { const m = new THREE.Mesh(new THREE.CylinderGeometry(a, b, h, 32).rotateX(Math.PI / 2), hull); m.position.z = k; ring.add(m); }
+  // Spokes stand 30 degrees to either side of us, so the way straight up to the hub stays open.
+  const SPOKES = 6, arm = inn - 11, bars = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), hull, SPOKES * 9 + 2), M = new THREE.Matrix4(), T = new THREE.Matrix4(); let n = 0;
+  const bar = (w, h, dd, x, y, zz) => bars.setMatrixAt(n++, T.makeScale(w, h, dd).setPosition(x, y, zz).premultiply(M));
   for (let i = 0; i < SPOKES; i++) {
     M.makeRotationZ((i + 0.5) / SPOKES * Math.PI * 2);
-    const bar = (w, h, d, x, y, zz) => spokes.setMatrixAt(n++, T.makeScale(w, h, d).setPosition(x, y, zz).premultiply(M));
-    bar(2.6, arm, 2.6, 0, 11 + arm / 2, 0); for (const x of [-2.6, 2.6]) bar(0.5, arm, 0.5, x, 11 + arm / 2, 0); for (let k = 0; k < 6; k++) bar(6.2, 0.7, 0.9, 0, 17 + k * (arm - 8) / 5, 0);
+    bar(2.8, arm, 2.8, 0, 11 + arm / 2, 0); for (const x of [-2.8, 2.8]) bar(0.5, arm, 0.5, x, 11 + arm / 2, 0); for (let k = 0; k < 6; k++) bar(6.6, 0.7, 0.9, 0, 17 + k * (arm - 9) / 5, 0);
   }
-  spokes.frustumCulled = false; wheel.add(spokes);
-  // Docking lights blink around the rim.
-  const lamps = new Float32Array(24 * 3); for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2; lamps.set([Math.sin(a) * (r + 0.4), Math.cos(a) * (r + 0.4), -half], i * 3); }
+  for (const s of [-1, 1]) { M.makeRotationZ(s * gap); bar(0.6, out - inn, half * 2, 0, -(out + inn) / 2, 0); }                                                       // close the hull where our own rooms begin
+  bars.frustumCulled = false; ring.add(bars);
+  const lamps = new Float32Array(24 * 3); for (let i = 0; i < 24; i++) { const a = (i + 0.5) / 24 * Math.PI * 2; lamps.set([Math.sin(a) * (inn - 0.3), Math.cos(a) * (inn - 0.3), 0], i * 3); }
   const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.BufferAttribute(lamps, 3));
-  const beacon = new THREE.PointsMaterial({color: '#ff5a3c', size: 3, sizeAttenuation: false, transparent: true, depthWrite: false}); wheel.add(new THREE.Points(lg, beacon));
+  const beacon = new THREE.PointsMaterial({color: '#ff5a3c', size: 3, sizeAttenuation: false, transparent: true, depthWrite: false}); ring.add(new THREE.Points(lg, beacon));
+  ring.position.set(0, hubY, z);
 
-  roll.add(dome, stars, world); g.add(wheel); scene.add(g);
+  roll.add(dome, stars, world); g.add(roll); scene.add(g, ring);
   const inv = new THREE.Matrix4(), mm = new THREE.Matrix4();
-  let t = 0;
+  let t = 0, angle = 0;
   const api = {
-    group: g, wheel, planet: world,
+    group: g, ring, planet: world, calm: false,
     update(dt, camera) {
       t += dt; uTime.value = t; g.position.set(camera.position.x, 0, camera.position.z).multiplyScalar(0.985);
-      wheel.position.set(-g.position.x, OURS, z - g.position.z);                 // near enough to shift as you walk
-      roll.quaternion.setFromAxisAngle(axis, t * ROLL); turn.value.makeRotationY(t * SPIN);
+      angle = (angle + dt * (api.calm ? CALM : ROLL)) % (Math.PI * 2); roll.quaternion.setFromAxisAngle(axis, angle); turn.value.makeRotationY(t * SPIN);
       MOONS.forEach(([d, size, period, at], i) => { const a = at + t * Math.PI * 2 / period; moons.setMatrixAt(i, mm.makeScale(size, size, size).setPosition(Math.cos(a) * d, Math.sin(a * 1.0 + i) * 0.05 * d, Math.sin(a) * d)); });
       moons.instanceMatrix.needsUpdate = true; beacon.opacity = Math.max(0, Math.sin(t * 2.2)) ** 6;
       uSun.value.copy(sunLocal).applyQuaternion(roll.quaternion);

@@ -49,11 +49,14 @@ export function createStation(scene, state, cards) {
     for (const x of [-9, 9]) { g.cyl(0.2, 0.2, 0.78, {x, z: 8.2, seg: 22, m: 'steel', c: '#33353a'}); g.torus(0.195, 0.012, {x, y: 0.78, z: 8.2, rx: H, m: 'chrome', seg: 24, tubeSeg: 6}); g.cyl(0.18, 0.18, 0.01, {x, y: 0.74, z: 8.2, m: 'rubber', seg: 20, c: '#0c0c0d'}); }
 
     // Ceiling: dark deck, cross beams, ducts, pipes and long cool lights.
-    top.grid([-X, CEIL, 0], [X, CEIL, 0], [-X, CEIL, Z], [0, -1, 0], 1, 1, {m: 'plaster', c: '#232427'});
-    for (let x = -18; x <= 18; x += 4.5) top.box(0.18, 0.34, 9, {x, y: CEIL - 0.34, z: 4.5, m: 'steel', c: '#242528'});
+    // The middle of the roof is glass, so our own ring can be seen arching overhead.
+    const R0 = 2.3, R1 = 5.7; for (const [a, b] of [[0, R0], [R1, Z]]) top.grid([-X, CEIL, a], [X, CEIL, a], [-X, CEIL, b], [0, -1, 0], 1, 1, {m: 'plaster', c: '#232427'});
+    for (let x = -15.75; x < 18; x += 4.5) gl.quad(4.4, R1 - R0, {x, y: CEIL + 0.1, z: (R0 + R1) / 2, rx: H, c: '#cfe3f2'});
+    for (const z of [R0, R1]) top.box(36, 0.3, 0.1, {y: CEIL - 0.08, z, m: 'steel', c: '#2a2b2e'});
+    for (let x = -15.75; x < 18; x += 4.5) top.box(0.18, 0.34, 9, {x, y: CEIL - 0.34, z: 4.5, m: 'steel', c: '#242528'});
     for (let i = 0; i < 8; i++) { const x = -15.75 + i * 4.5; for (const z of [1.9, 6.0]) { top.box(3.4, 0.07, 0.11, {x, y: CEIL - 0.62, z, m: 'steel'}); top.box(3.36, 0.008, 0.075, {x, y: CEIL - 0.626, z, r: 0, c: '#eaf3ff', glow: 2.6}); for (const s of [-1, 1]) top.cyl(0.004, 0.004, 0.56, {x: x + s * 1.4, y: CEIL - 0.56, z, seg: 5, r: 0, m: 'steel'}); } }
     top.cyl(0.24, 0.24, 36, {x: -18, y: CEIL - 0.42, z: 7.6, rz: -H, seg: 20, r: 0, open: true, m: 'chrome', c: '#84878b', rough: 0.45}); for (let x = -17.4; x < 18; x += 1.2) top.torus(0.243, 0.008, {x, y: CEIL - 0.42, z: 7.6, ry: H, m: 'chrome', c: '#8e9195', seg: 20, tubeSeg: 4});
-    for (const [z, r] of [[3.2, 0.045], [3.34, 0.03], [3.44, 0.03]]) top.cyl(r, r, 36, {x: -18, y: CEIL - 0.44, z, rz: -H, seg: 9, r: 0, open: true, m: 'iron', c: r > 0.04 ? '#6b2f28' : '#55585c', metal: 0.3});
+    for (const [z, r] of [[1.0, 0.045], [1.14, 0.03], [1.24, 0.03]]) top.cyl(r, r, 36, {x: -18, y: CEIL - 0.44, z, rz: -H, seg: 9, r: 0, open: true, m: 'iron', c: r > 0.04 ? '#6b2f28' : '#55585c', metal: 0.3});
     for (const x of [-7.5, 7.5]) { for (const s of [-1, 1]) top.cyl(0.006, 0.006, 0.8, {x: x + s * 0.9, y: 3.62, z: 4.4, seg: 6, r: 0, m: 'steel'}); top.box(2.3, 0.4, 0.06, {x, y: 3.24, z: 4.4, m: 'steel'}); for (const s of [-1, 1]) top.quad(2.16, 0.34, {x, y: 3.44, z: 4.4 + s * 0.0315, ry: s < 0 ? PI : 0, uv: SIGN.deck, glow: 1.1}); }
 
     // Ends of the concourse: glazed bulkhead doors, always shut. Behind them the deck climbs with the ring.

@@ -69,6 +69,6 @@ export function migrate(s) {
 export const exportSave = (state) => btoa(unescape(encodeURIComponent(JSON.stringify(state))));
 export const importSave = (code) => migrate(JSON.parse(decodeURIComponent(escape(atob(code.trim())))));
 
-export const defaultSettings = {sensitivity: 1, fov: 72, master: 0.8, music: 0.5, sfx: 0.8, quality: 'auto', bob: true, invertY: false, fastRip: false, autoNext: false};
+export const defaultSettings = {sensitivity: 1, fov: 72, master: 0.8, music: 0.5, sfx: 0.8, quality: 'auto', bob: true, invertY: false, fastRip: false, autoNext: false, calmSky: false};
 export const loadSettings = () => { try { return {...defaultSettings, ...JSON.parse(store.get('settings') || '{}')}; } catch { return {...defaultSettings}; } };
 export const saveSettings = (s) => store.set('settings', JSON.stringify(s));

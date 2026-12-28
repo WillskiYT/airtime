@@ -17,7 +17,7 @@ export function settingsView(s, change) {
   const group = (name, ...kids) => h('div.stack.tight.group', {key: name}, h('h3', null, name), ...kids);
   return h('div.stack', null,
     group('Sound', slide('master', 'Everything', 0, 1, 0.05, pc), slide('music', 'Music', 0, 1, 0.05, pc), slide('sfx', 'Effects', 0, 1, 0.05, pc)),
-    group('Looking around', slide('sensitivity', 'Look speed', 0.2, 3, 0.1, (v) => `${v.toFixed(1)}x`), slide('fov', 'Field of view', 55, 100, 1, (v) => `${Math.round(v)} degrees`), flip('invertY', 'Flip up and down'), flip('bob', 'Head sway while walking')),
+    group('Looking around', slide('sensitivity', 'Look speed', 0.2, 3, 0.1, (v) => `${v.toFixed(1)}x`), slide('fov', 'Field of view', 55, 100, 1, (v) => `${Math.round(v)} degrees`), flip('invertY', 'Flip up and down'), flip('calmSky', 'Slow ring spin', 'Turn this on if the moving sky makes you dizzy'), flip('bob', 'Head sway while walking')),
     group('Reading', h('div.set', {key: 'size'}, h('b', null, 'Text size'), seg([[1, 'Normal'], [1.15, 'Large'], [1.3, 'Largest']], s.textScale || 1, (v) => change('textScale', v), 'Text size')),
       flip('colorSafe', 'Colour-safe markers', 'Blue and orange in place of green and red'), flip('reducedMotion', 'Less motion', 'Panels and pages change without moving')),
     group('Play', flip('fastRip', 'Quick rip', 'Shorter pack openings'),
