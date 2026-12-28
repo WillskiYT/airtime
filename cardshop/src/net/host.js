@@ -114,7 +114,7 @@ export function createHost({state, sim, bus, name = 'Host', me = () => null, onC
   function pose(g, m) {
     if (![m.x, m.z, m.h].every(Number.isFinite)) return;
     if (g.mate && Math.hypot(g.mate.x - m.x, g.mate.z - m.z) > 0.05) { g.acted = now(); sim.runtime.away.delete(`player:${g.id}`); }
-    const mine = state.cartons.filter((c) => c.where === 'held' && c.who === g.id).map((c) => c.uid);
+    const mine = state.cartons.filter((c) => c.where === 'held' && c.who === g.id && !c.loose).map((c) => c.uid);
     g.mate = {id: `mate:${g.id}`, kind: 'mate', name: g.friend.name, look: {seed: g.friend.seed, species: 'people', colors: null, scale: 1}, x: Math.max(-18, Math.min(18, m.x)), z: Math.max(-26, Math.min(9, m.z)), heading: m.h % 7,
       anim: mine.length ? 'carry' : HERE.includes(m.a) ? m.a : 'idle', speed: 0, bag: [], dusty: 0, bubble: m.b === 'cards' ? {icon: 'cards', text: ''} : null, seated: null, patience: 1, hauls: mine};
   }

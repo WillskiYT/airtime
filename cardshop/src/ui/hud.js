@@ -1,5 +1,5 @@
 // What stays on screen while walking around. It shows little by default and speaks up only when something changed.
-import {h, render, clockText, clamp} from './dom.js';
+import {h, render, clockText} from './dom.js';
 import {fmt, keycap, meter, ic} from './kit.js';
 
 export function createHud(env) {
@@ -57,16 +57,14 @@ export function createHud(env) {
         rankUp.unlocks.length > 0 && h('p', null, `New: ${rankUp.unlocks.slice(0, 4).map(nameOf).filter(Boolean).join(', ')}${rankUp.unlocks.length > 4 ? ` and ${rankUp.unlocks.length - 4} more` : ''}`)));
   }
   function drawAim() {
-    const p = prompt, off = 113 * (1 - clamp(p?.charge || 0, 0, 1));
+    const p = prompt;
     render(aim,
-      cross && h('div.hh-cross', {html: `<svg viewBox="0 0 48 48" width="100%" height="100%"><circle class="dot" cx="24" cy="24" r="${p ? 4.500 : 3}"/><circle class="ring" cx="24" cy="24" r="18" stroke-dasharray="113" stroke-dashoffset="113"/></svg>`}),
+      cross && h('div.hh-cross', {html: `<svg viewBox="0 0 48 48" width="100%" height="100%"><circle class="dot" cx="24" cy="24" r="${p ? 4.500 : 3}"/></svg>`}),
       cross && p && h('div.hh-prompt.plate', null, h('div.t', null, p.title), p.detail && h('div.d', null, p.detail), p.price && h('div.p', null, p.price),
         p.keys?.length > 0 && h('div.hh-keys', null, p.keys.map((k) => h('span', {key: k.key + k.label}, keycap(k.key), k.label)))),
       held && h('div.hh-held.plate', null, h('span', null, h('b', null, held.title), held.detail && h('span.sm', {style: {color: 'var(--mute)', display: 'block'}}, held.detail)),
         held.keys?.length > 0 && h('div.hh-keys', null, held.keys.map((k) => h('span', {key: k.key + k.label}, keycap(k.key), k.label)))),
-      cross && !p && !env.isOpen('scanner') && lockHint > 1.2 && !env.panelOpen() && !env.counter?.active && h('div.hh-hint.plate', null, env.noLock() ? 'Drag to look around' : 'Click to look around'));
-    const ring = aim.querySelector('.ring');
-    if (ring) ring.setAttribute('stroke-dashoffset', off.toFixed(1));
+      cross && !p && !env.isOpen('phone') && lockHint > 1.2 && !env.panelOpen() && !env.counter?.active && h('div.hh-hint.plate', null, env.noLock() ? 'Drag to look around' : 'Click to look around'));
   }
   const sig = (o) => (o ? `${o.title}|${o.detail}|${o.price}|${(o.keys || []).map((k) => k.key + k.label).join()}` : '');
   window.addEventListener('mousemove', (e) => { if (e.buttons && !env.panelOpen()) dragged = true; });
@@ -76,11 +74,7 @@ export function createHud(env) {
     toast, draw, idle: () => !cross,
     prompt(p) {
       const s = sig(p);
-      if (s !== promptSig) { promptSig = s; prompt = p; drawAim(); return; }
-      if ((p?.charge || 0) !== (prompt?.charge || 0)) {
-        prompt = p;
-        aim.querySelector('.ring')?.setAttribute('stroke-dashoffset', (113 * (1 - clamp(p?.charge || 0, 0, 1))).toFixed(1));
-      }
+      if (s !== promptSig) { promptSig = s; prompt = p; drawAim(); }
     },
     held(o) { const s = sig(o); if (s !== heldSig) { heldSig = s; held = o; drawAim(); } },
     crosshair(on) { cross = on; quiet.classList.toggle('off', !on); drawAim(); },

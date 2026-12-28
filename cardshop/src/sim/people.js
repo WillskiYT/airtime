@@ -48,7 +48,7 @@ export const REASONS = {
 export const LINES = {
   hello:   {icon: 'smile', text: ['Oh, I like this place', 'Smells like fresh packs', 'Hello hello', 'Finally, a card shop']},
   bargain: {icon: 'heart', text: ['What a price', 'I am taking a few', 'Good deal']},
-  pretty:  {icon: 'heart', text: ['Look at that one', 'It shines', 'That is going in my binder']},
+  pretty:  {icon: 'heart', text: ['Look at that one', 'It shines', 'That is going in my album']},
   paid:    {icon: 'heart', text: ['Thank you', 'See you next docking', 'Keep the change']},
   clean:   {icon: 'smile', text: ['Oh, thank you', 'That is better']},
   noisy:   {icon: 'dust', text: ['Bit dusty in here']},

@@ -8,6 +8,7 @@ const c = (need, how) => ({need, how});
 export const COMMANDS = {
   pickUp: c(null, 'now'), putDown: c(null, 'now'), toRack: c(null, 'now'), fromRack: c(null, 'now'), recycle: c(null, 'now'),
   stockSlot: c(null, 'now'), unstockSlot: c(null, 'now'), clearSlot: c(null, 'now'), clean: c(null, 'now'),
+  takePacks: c(null, 'tell'), openBox: c(null, 'now'),
   manCounter: c(null, 'tell'), scan: c(null, 'tell'), charge: c(null, 'tell'), giveChange: c(null, 'tell'),
   showCard: c(null, 'now'), takeCard: c(null, 'now'), setDeck: c(null, 'now'), give: c(null, 'now'),
   fuse: c(null, 'ask'), sellBulk: c(null, 'tell'), gradeCollect: c(null, 'ask'), claimGoal: c(null, 'tell'),
@@ -19,6 +20,7 @@ export const COMMANDS = {
   payBills: c('money', 'tell'), takeLoan: c('money', 'tell'), repayLoan: c('money', 'tell'), gradeSend: c('money', 'ask'), respond: c('money', 'ask'),
   hire: c('money', 'tell'), fire: c('money', 'tell'), assign: c('money', 'tell'), train: c('money', 'tell'), boost: c('money', 'tell'), setCardRefill: c('money', 'tell'),
   setEvent: c('money', 'tell'), enterTournament: c('money', 'tell'), acceptContract: c('money', 'tell'), fillContract: c('money', 'tell'),
+  sellKit: c('money', 'tell'),
   finishDay: c('host', 'tell'), startNextDay: c('host', 'tell'), relocate: c('host', 'tell'),
 };
 export const SWITCHES = [
@@ -30,7 +32,7 @@ export const SWITCHES = [
 export const DEFAULTS = {rip: true, money: false, prices: false, layout: false};
 const WORDS = {rip: 'rip packs', money: 'spend the shop\'s money', prices: 'change prices', layout: 'move furniture', host: 'do that'};
 
-export const PLAYERS = 4, PROTOCOL = 1, NAME_MAX = 18;
+export const PLAYERS = 4, PROTOCOL = 2, NAME_MAX = 18;
 export const pick = (o, keys) => Object.fromEntries(keys.map((k) => [k, o[k]]));
 
 // Why this friend may not run this command, or null when they may.

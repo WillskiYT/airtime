@@ -146,3 +146,27 @@ test('grading agrees with the loupe', () => {
     assert.ok(gain / paid > 0.6 && gain / paid < 1.5, `${s.id} returns ${(gain / paid).toFixed(2)} per dollar of fees`);
   }
 });
+
+test('a handful of packs, box flaps and selling a boxed piece', () => {
+  const g = boot(), {sim, state, S} = g, check = ledger(g), shelf = state.furniture.find((f) => f.type === 'shelf_wall'), box1 = state.cartons[0].uid, qty = () => shelf.slots[0].qty;
+  const inHand = () => state.cartons.find((c) => c.where === 'held');
+  bad(sim.takePacks(shelf.uid, 0), /Nothing/); bad(sim.openBox(box1, true), /not holding/);
+  good(sim.pickUp(box1)); good(sim.openBox(box1, true)); assert.equal(S.carton(box1).open, true); good(sim.openBox(box1, false)); assert.equal(S.carton(box1).open, false);
+  good(sim.stockSlot(shelf.uid, 0, box1, 20)); assert.equal(S.carton(box1).open, true, 'stocking opens the flaps'); bad(sim.takePacks(shelf.uid, 0), /full/);
+  good(sim.putDown(box1, 0, 4, 0)); check();
+  for (let i = 0; i < 8; i++) assert.equal(good(sim.takePacks(shelf.uid, 0)).qty, i + 1);
+  assert.equal(good(sim.takePacks(shelf.uid, 0)).full, true); assert.equal(inHand().qty, 8); assert.equal(qty(), 12); check();
+  bad(sim.pickUp(box1), /full/); bad(sim.openBox(inHand().uid, true), /nothing to open/);
+  good(sim.stockSlot(shelf.uid, 0, inHand().uid, 3)); assert.equal(qty(), 15); check();
+  good(sim.ripFrom({carton: inHand().uid})); assert.equal(inHand().qty, 4);
+  assert.equal(good(sim.putDown(inHand().uid, 1, 4, 0)).stowed, true); assert.equal(inHand(), undefined); assert.equal(qty(), 19, 'the rest goes back on its shelf');
+  good(sim.takePacks(shelf.uid, 0)); good(sim.stockSlot(shelf.uid, 0, inHand().uid)); assert.equal(inHand(), undefined, 'an empty hand holds nothing');
+  // A save made with packs in hand puts them back when it is opened again.
+  good(sim.takePacks(shelf.uid, 0)); good(sim.takePacks(shelf.uid, 0));
+  const back = boot({state: structuredClone(state)}).state; assert.equal(back.cartons.some((c) => c.loose), false); assert.equal(back.furniture.find((f) => f.uid === shelf.uid).slots[0].qty, 19);
+  good(sim.putDown(inHand().uid, 1, 4, 0));
+  // Furniture: boxed with its stock it cannot be sold, with only a label left on it it can.
+  const packed = good(sim.pack(shelf.uid)).uid; bad(sim.sellKit(packed), /Unpack/); bad(sim.sellKit(box1), /kit/);
+  S.carton(packed).contents.slots[0].qty = 0; const money = state.money, r = good(sim.sellKit(packed)); assert.equal(state.money, money + r.refund); assert.ok(r.refund > 0); assert.equal(S.carton(packed), undefined);
+  const counter = state.furniture.find((f) => f.type === 'counter'); bad(sim.sellKit(good(sim.pack(counter.uid)).uid), /counter/);
+});

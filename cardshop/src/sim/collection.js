@@ -62,7 +62,7 @@ export function installCollection(S) {
   };
   const intoBinder = (keys) => keys.map((k) => S.gainCard(k));
   const packIn = (c) => (!c || c.kind !== 'stock' ? 'That carton is gone' : c.by ? 'Your crew is carrying that' : S.elsewhere(c) ? 'Someone else is holding that' : PRODUCT[c.product].cat !== 'pack' ? 'Only booster packs can be ripped' : c.qty < 1 ? 'No packs left' : null);
-  const usePack = (c, n) => { c.qty -= n; if (!c.qty && c.where !== 'held') S.removeCarton(c); else bus.emit('carton:change', {uid: c.uid}); };
+  const usePack = (c, n) => { c.qty -= n; if (!c.qty && (c.loose || c.where !== 'held')) S.removeCarton(c); else bus.emit('carton:change', {uid: c.uid}); };
 
   // Bulk, grading ----------------------------------------------------------------------------------
   const service = (id) => GRADE_SERVICES.find((s) => s.id === id);

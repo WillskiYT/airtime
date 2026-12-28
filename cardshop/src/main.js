@@ -16,11 +16,14 @@ import {createHost} from './net/host.js';
 import {createGuest, enter} from './net/guest.js';
 import {openRoom, joinRoom, readCode} from './net/link.js';
 import {store} from './core/state.js';
+import {fullscreenKey} from './ui/fullscreen.js';
 
 const AUTOSAVE = 'auto', AUTOSAVE_SECONDS = 90, MAX_DT = 0.05, CATCH_UP = 5;
 const art = {drawCard, cardBack, packArt, cardAtlas, makeCardMesh, setMark};
 const canvas = document.getElementById('stage'), root = document.getElementById('ui');
 const settings = loadSettings();
+
+fullscreenKey();
 
 function makeRenderer() {
   const r = new THREE.WebGLRenderer({canvas, antialias: true, powerPreference: 'high-performance'});

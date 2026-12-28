@@ -7,7 +7,7 @@ import * as L from '../core/layout.js';
 import {fmt} from '../core/money.js';
 
 const PAD_COLS = 5, PAD_ROWS = 4, PAD_HIGH = 4, PAD_ROOM = PAD_COLS * PAD_ROWS * PAD_HIGH;
-const DELIVERY = 12, RACK_FEE = 150, SELL_BACK = 0.5;
+const HANDFUL = 8, DELIVERY = 12, RACK_FEE = 150, SELL_BACK = 0.5;
 const count = (n, max) => Number.isInteger(n) && n >= 1 && n <= max;
 
 export function installStock(S) {
@@ -65,7 +65,20 @@ export function installStock(S) {
       qty -= n;
     }
   };
+  // A handful: up to HANDFUL packs taken off a shelf without a carton. It is a held carton marked `loose`, so ripping,
+  // stocking and co-op work as usual. It never stands on the floor: it goes back to its shelves, and what is left into a carton.
+  S.stowLoose = (c) => {
+    let left = c.qty;
+    S.removeCarton(c);
+    for (const f of state.furniture) f.slots.forEach((s, i) => {
+      const n = s?.product === c.product ? Math.min(left, S.slotCap(f, i, c.product) - s.qty) : 0;
+      if (n > 0) { left -= n; S.slotDelta(f, i, n); }
+    });
+    if (left) S.returnStock(c.product, left, c.x, c.z);
+  };
   const OTHERS = 'Someone else is holding that';
+  // Does a boxed piece still hold goods, cards or packs? A shelf label alone does not count.
+  const loaded = (c) => !!c.contents && (c.contents.slots.some((s) => s?.qty > 0) || c.contents.cards.some(Boolean) || ['queue', 'out'].some((k) => c.contents.extra?.[k]?.length));
   const cartonUp = (c) => { c.where = 'held'; c.rack = null; if (S.actor) c.who = S.actor; else delete c.who; cartonChanged(c); };
 
   // Shelves ----------------------------------------------------------------------------------------
@@ -275,22 +288,43 @@ export function installStock(S) {
       S.touch(`${uid}:${slot}`);
       S.ensurePrice(c.product);
       S.stat('stocked', put);
-      if (!c.qty && c.where === 'floor') S.removeCarton(c); else cartonChanged(c);
+      if (!c.qty && (c.loose || c.where === 'floor')) S.removeCarton(c); else { if (c.where === 'held' && !c.loose) c.open = true; cartonChanged(c); }
       return yes({moved: put});
     },
     unstockSlot(uid, slot, cartonUid, n = 1) {
       const {bad, c, f, s} = shelfAndCarton(uid, slot, cartonUid);
       if (bad) return bad;
       if (!s?.product || s.qty < 1) return no('Nothing on this shelf');
+      if (c.loose) return sim.takePacks(uid, slot);
       if (c.qty > 0 && c.product !== s.product) return no('That carton holds something else');
       const room = PRODUCT[s.product].carton - (c.product === s.product ? c.qty : 0), take = Math.min(Math.floor(n) || 0, s.qty, room);
       if (room < 1) return no('This carton is full');
       if (take < 1) return no('Nothing to take');
       if (c.product !== s.product) { c.product = s.product; c.qty = 0; }
-      c.qty += take;
+      c.qty += take; if (c.where === 'held') c.open = true;
       S.slotDelta(f, slot, -take);
       cartonChanged(c);
       return yes({moved: take});
+    },
+    // One more pack off the shelf into your hand.
+    takePacks(uid, slot) {
+      const f = S.furn(uid), s = f?.slots[slot], c = playerCarton();
+      if (!s?.product || s.qty < 1) return no('Nothing on this shelf');
+      if (PRODUCT[s.product].cat !== 'pack') return no('Use a carton to take these');
+      if (c && !c.loose) return no('Your hands are full');
+      if (c && c.product !== s.product) return no('You are holding other packs');
+      if (c && c.qty >= HANDFUL) return yes({uid: c.uid, qty: c.qty, full: true});
+      const hand = c || S.addCarton({product: s.product, loose: true, where: 'held', ...(S.actor ? {who: S.actor} : {})}, f.x, f.z);
+      hand.qty++; cartonChanged(hand);
+      S.slotDelta(f, slot, -1);
+      return yes({uid: hand.uid, qty: hand.qty});
+    },
+    openBox(uid, open) {
+      const c = S.carton(uid);
+      if (!c || c.where !== 'held' || c.by || S.elsewhere(c)) return no('You are not holding that');
+      if (c.kind !== 'stock' || c.loose) return no('There is nothing to open');
+      c.open = !!open; cartonChanged(c);
+      return yes({open: c.open});
     },
     clearSlot(uid, slot) {
       const f = S.furn(uid), s = f?.slots[slot];
@@ -316,6 +350,7 @@ export function installStock(S) {
       const c = S.carton(uid);
       if (!c || c.where !== 'held' || c.by || S.elsewhere(c)) return no('You are not holding that');
       if (c.kind === 'stock' && c.qty < 1) { S.removeCarton(c); return yes({gone: true}); }
+      if (c.loose) { S.stowLoose(c); return yes({stowed: true}); }
       if (!Number.isFinite(x) || !Number.isFinite(z)) return no('No room there');
       const at = S.nav.nearest(x, z, 2.5);
       if (!at) return no('No room there');
@@ -328,11 +363,12 @@ export function installStock(S) {
     },
     toRack(uid, furnUid, slot) {
       const c = S.carton(uid), f = S.furn(furnUid);
+      if (c?.loose) return no('Racks hold cartons');
       if (!f || !FURN[f.type].rackSlots[slot]) return no('That is not a rack');
       if (!c || c.by || c.where === 'rack' || S.elsewhere(c)) return no('You are not holding that');
       if (state.cartons.some((o) => o.where === 'rack' && o.rack.uid === furnUid && o.rack.slot === slot)) return no('That space is taken');
       if (c.kind === 'stock' && c.qty < 1) { S.removeCarton(c); return yes({gone: true}); }
-      Object.assign(c, {x: f.x, z: f.z, where: 'rack', rack: {uid: furnUid, slot}}); delete c.who;
+      Object.assign(c, {x: f.x, z: f.z, where: 'rack', rack: {uid: furnUid, slot}}); delete c.who; delete c.open;
       cartonChanged(c);
       return yes();
     },
@@ -348,8 +384,9 @@ export function installStock(S) {
       const c = S.carton(uid);
       if (!c || c.by) return no('That carton is gone');
       if (S.elsewhere(c)) return no(OTHERS);
+      if (c.loose) return no('Put those back on a shelf');
       if (!state.furniture.some((f) => f.type === 'recycler')) return no('You need a recycler');
-      if (c.contents) return no('Unpack this first. It still has stock inside');
+      if (loaded(c)) return no('Unpack this first. It still has stock inside');
       const back = c.kind === 'furniture' ? Math.round(FURN[c.furn].cost * SELL_BACK) : c.qty ? Math.round(S.unitCost(c.product) * c.qty * SELL_BACK) : 10;
       if (c.furn === 'counter' && !S.counters().length) return no('You need at least one counter');
       S.removeCarton(c);
@@ -400,6 +437,19 @@ export function installStock(S) {
       const at = S.nav.nearest(f.x, f.z, 3) || padSpot();
       const c = S.addCarton({kind: 'furniture', furn: f.type, qty: 1, ...(full ? {contents: {slots: f.slots, cards: f.cards, ...(f.extra ? {extra: f.extra} : {})}} : {})}, at.x, at.z);
       return yes({uid: c.uid, carton: c.uid});
+    },
+    // A boxed piece goes straight back to the maker.
+    kitValue: (c) => Math.round(FURN[c.furn].cost * SELL_BACK),
+    sellKit(uid) {
+      const c = S.carton(uid);
+      if (!c || c.kind !== 'furniture' || c.by) return no('That is not a furniture kit');
+      if (S.elsewhere(c)) return no(OTHERS);
+      if (loaded(c)) return no('Unpack this first. It still has stock inside');
+      if (c.furn === 'counter' && !S.counters().length) return no('You need at least one counter');
+      const refund = sim.kitValue(c);
+      S.removeCarton(c);
+      S.gain(refund, 'furniture');
+      return yes({refund});
     },
     sell(uid) {
       const f = S.furn(uid);

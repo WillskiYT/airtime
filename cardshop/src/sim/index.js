@@ -48,7 +48,8 @@ export function createSim({state, bus, rng, cards, me = null}) {
   // Pick up a save from any moment of the day: visitors are gone, so whatever they or the crew carried goes back.
   function wake() {
     for (const f of state.furniture) S.normalise(f);
-    for (const c of state.cartons) if (c.where === 'held') { const at = S.nav.nearest(c.x, c.z, 4) || {x: 4, z: 2.4}; delete c.by; delete c.who; Object.assign(c, {where: 'floor', rack: null, x: at.x, z: at.z}); }
+    for (const c of state.cartons.filter((q) => q.loose)) S.stowLoose(c);
+    for (const c of state.cartons) if (c.where === 'held') { const at = S.nav.nearest(c.x, c.z, 4) || {x: 4, z: 2.4}; delete c.by; delete c.who; delete c.open; Object.assign(c, {where: 'floor', rack: null, x: at.x, z: at.z}); }
     state.cartons = state.cartons.filter((c) => c.kind === 'furniture' || c.qty > 0);
     for (const bag of Object.values(state.bags)) for (const item of bag) S.returnItem(item, 0, -2);
     for (const load of Object.values(state.carry)) for (const s of load) if (s.qty > 0) S.returnStock(s.product, s.qty, 0, -2);

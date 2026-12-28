@@ -19,7 +19,7 @@ export function createCounter(env) {
           : c.method === 'tap' ? `Key ${fmt(c.total)} into the card reader`
             : c.changeDue ? `Paid ${fmt(c.tendered)}. Hand back ${fmt(c.changeDue)}` : `Paid ${fmt(c.tendered)}, exactly right`;
       const space = idle ? null : c.phase === 'scan' ? 'Scan next' : c.method === 'tap' ? 'Do it for me' : 'Count it for me';
-      return h('div.hh-hint.hh-till-line.plate', {key: 'till', role: 'status'}, h('b', null, text), space && h('span.row', null, keycap('Space'), space), h('span.row', null, keycap('E'), 'Leave'));
+      return h('div.hh-hint.hh-till-line.plate', {key: 'till', role: 'status'}, h('b', null, text), space && h('span.row', null, keycap('Space'), space), h('span.row', null, keycap('Esc'), 'Leave'));
     },
   };
 }

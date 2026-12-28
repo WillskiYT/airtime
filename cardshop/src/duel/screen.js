@@ -58,7 +58,7 @@ export function createDuelScreen({root, cards, audio, bus, settings, rng}) {
         if (sim) bar.append(btn('Edit deck', '', async () => { await editor({state, sim}); show(page); draw(); }));
         bar.append(btn('Not now', '', () => done(null)));
         page.replaceChildren(el('h2', '', practice ? 'Practice duel' : `Duel with ${opponent.name}`),
-          el('div', 'muted', mine.loaned ? `Your deck, with ${mine.loaned} loan cards from the house until your binder fills up` : 'Your deck'), row, rules, bar);
+          el('div', 'muted', mine.loaned ? `Your deck, with ${mine.loaned} loan cards from the house until your album fills up` : 'Your deck'), row, rules, bar);
         go.focus();
       };
       keys = (e) => { if (e.code === 'Escape') { e.preventDefault(); done(null); } };

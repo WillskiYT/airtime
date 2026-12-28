@@ -16,13 +16,13 @@ export function installGoals(S) {
   const G = (id, title, progress, target, reward) => ({id, title, progress, target, reward});
   const GOALS = [
     T('t_stock',  'Stock a shelf', 'Pick up a carton outside, look at a shelf and hold the left button.', stat('stocked'), 12),
-    T('t_price',  'Set a price', 'Look at a stocked shelf and roll the wheel. A little above market price works well.', stat('priced')),
+    T('t_price',  'Set a price', 'Click a stocked shelf, or roll the wheel. A little above market price works well.', stat('priced')),
     T('t_open',   'Open the shop', 'Use the sign by the door.', stat('opened')),
     T('t_serve',  'Serve three customers', 'Work the counter, scan the items and take the payment.', stat('served'), 3, {money: 1000}),
-    T('t_rip',    'Rip a booster pack', 'Look at some packs and press F.', stat('ripped')),
+    T('t_rip',    'Rip a booster pack', 'Look at some packs and press E.', stat('ripped')),
     T('t_show',   'Put a card up for sale', 'Use the card table at the back.', stat('shown')),
     T('t_close',  'Finish your first day', 'Close up, then read the report.', stat('days'), 1, {money: 1500}),
-    T('t_order',  'Order more stock', 'Use the station console, or the scanner in your hand.', stat('ordered'), 1, {money: 1000}),
+    T('t_order',  'Order more stock', 'Use the station console, or your phone.', stat('ordered'), 1, {money: 1000}),
     T('t_table',  'Set up a duel table', `Duel tables open up at rank ${FURN.play_small.level}. Order one, carry it in and leave room for the chairs.`, () => state.furniture.filter((f) => FURN[f.type].seats.length).length, 1, {money: 1500, xp: 20}),
     T('t_match',  'Host 5 matches', 'People sit down on their own once two of them want a game.', stat('matches'), 5, {money: 2000, xp: 30}),
     T('t_sales',  'Sell 100 items', 'Keep the shelves full and the line short.', () => state.totals.sales, 100, {money: 4000, xp: 40}),

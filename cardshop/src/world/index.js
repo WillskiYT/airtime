@@ -75,7 +75,7 @@ export function createWorld({renderer, state, sim, bus, cards, settings = {}}) {
 
   // Corner brackets around whatever the crosshair is on --------------------------------------------------
   const STUBS = 24, brackets = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({color: '#f0b050', toneMapped: false}), STUBS); brackets.frustumCulled = false; brackets.name = 'highlight'; brackets.visible = false; brackets.renderOrder = 4; scene.add(brackets);
-  let lit = '', ring = null;
+  let lit = '', ring = null;                   // lit: what the brackets mark; '?' = work it out again
   const frame = new THREE.Matrix4(), stub = new THREE.Matrix4(), none = new THREE.Matrix4().makeScale(0, 0, 0);
   function bracket(base, x0, x1, y0, y1, z0, z1, flat = false) {
     let n = 0;
@@ -190,8 +190,8 @@ export function createWorld({renderer, state, sim, bus, cards, settings = {}}) {
   // Bus ----------------------------------------------------------------------------------------------------
   const off = [], on = (e, fn) => { const r = bus?.on?.(e, fn); if (typeof r === 'function') off.push(r); };
   const reshape = () => { station.build(); sorted = 0; picker.dirty(); contents.setSphere(station.sphere()); light.rooms(); glows.dirty = true; };
-  const recount = () => { contents.touch('cartons'); hand.refresh(); lit = ''; };
-  on('furniture:add', ({uid}) => { contents.add(uid); lit = ''; }); on('furniture:move', ({uid}) => { contents.move(uid); lit = ''; }); on('furniture:remove', ({uid}) => { contents.remove(uid); lit = ''; });
+  const recount = () => { contents.touch('cartons'); hand.refresh(); lit = '?'; };
+  on('furniture:add', ({uid}) => { contents.add(uid); lit = '?'; }); on('furniture:move', ({uid}) => { contents.move(uid); lit = '?'; }); on('furniture:remove', ({uid}) => { contents.remove(uid); lit = '?'; });
   for (const e of ['carton:add', 'carton:change', 'carton:remove', 'order:arrived']) on(e, recount);
   on('slot', ({uid, slot, delta}) => contents.slot(uid, slot, delta)); on('cardslot', ({uid, slot}) => contents.card(uid, slot));
   on('price', () => contents.touch('tags')); on('day:start', () => { contents.touch('tags'); contents.touch('cartons'); });
@@ -247,10 +247,11 @@ export function createWorld({renderer, state, sim, bus, cards, settings = {}}) {
         ghost.add(pad = pads.get(g.type));
       }
       const T = FURN[g.type];
-      contents.hide(g.uid ?? null); lit = ''; brackets.visible = false;
+      contents.hide(g.uid ?? null); lit = '?'; brackets.visible = false;
       ghost.visible = true; ghost.position.set(g.x, T.y || 0, g.z); ghost.rotation.y = g.rot * PI / 2;
       ghostBody.material = pad.material = g.ok ? ghostMat.ok : ghostMat.no; pad.visible = T.mount === 'floor';
     },
+    toss: (uid, from, done) => contents.toss(uid, from, done),
     hold(h) { hand.set(h); contents.setHeld(hand.carton()); },
     counterView(uid) {
       const rec = contents.recs.get(uid);

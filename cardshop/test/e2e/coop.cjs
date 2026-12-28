@@ -59,7 +59,7 @@ const nap = (ms) => new Promise((r) => setTimeout(r, ms));
     ok('time runs on with the menu open', await (async () => { await host.evaluate(() => { harbor.sim.setOpen(true); harbor.ui.openMenu(); }); const t = await host.evaluate(() => harbor.state.minute); await nap(1500); const v = await host.evaluate((t) => harbor.state.minute > t, t); await host.evaluate(() => harbor.ui.close()); return v; })());
 
     const box = await friend.evaluate(() => harbor.state.cartons[0]);
-    await friend.look(box.x - 1.1, box.z + 0.9, box.x, 0.25, box.z); await friend.keyboard.press('KeyE');
+    await friend.look(box.x - 1.1, box.z + 0.9, box.x, 0.25, box.z); await friend.mouse.click(640, 360);
     ok('the friend picks up a carton', await friend.until(() => harbor.player.me.hand?.type === 'carton'));
     held = await friend.evaluate(() => harbor.player.me.hand?.uid);
     ok('the host sees it in their hands', await host.until((u) => { const c = harbor.state.cartons.find((x) => x.uid === u); return c.where === 'held' && c.who && harbor.sim.runtime.mates[0].hauls[0] === u; }, held));
@@ -92,6 +92,11 @@ const nap = (ms) => new Promise((r) => setTimeout(r, ms));
     ok('the carton comes back down', await host.until((u) => harbor.state.cartons.find((x) => x.uid === u).where === 'floor', uid));
 
     if (part !== 'rest') {
+    // Packs by hand: the host counts them, the friend sees them, and back on the shelf they go.
+    const shelf = await friend.evaluate(() => harbor.state.furniture.find((x) => x.type === 'shelf_wall')), on = () => host.evaluate((u) => harbor.state.furniture.find((x) => x.uid === u).slots.reduce((n, s) => n + (s?.qty || 0), 0), shelf.uid), full = await on();
+    await friend.look(shelf.x + 1.6, shelf.z + 0.4, shelf.x + 0.2, 1.2, shelf.z + 0.4); await friend.mouse.down({button: 'right'}); await nap(2600); await friend.mouse.up({button: 'right'}); await nap(400);
+    ok('the friend takes 8 packs off the shelf', await friend.until(() => harbor.player.held()?.loose && harbor.player.held().qty === 8) && await on() === full - 8, `${full} to ${await on()}`);
+    await friend.keyboard.press('KeyQ'); await nap(500); ok('and puts them back', await on() === full && !(await friend.evaluate(() => harbor.player.held())) && await host.evaluate(() => !harbor.state.cartons.some((c) => c.loose)));
     // Switches.
     const was = await friend.evaluate(() => harbor.state.prices.pack_dawn); await friend.evaluate(() => harbor.sim.setPrice('pack_dawn', 555)); await nap(400);
     ok('prices are locked at first', was === await host.evaluate(() => harbor.state.prices.pack_dawn));
@@ -102,7 +107,7 @@ const nap = (ms) => new Promise((r) => setTimeout(r, ms));
 
     // A whole sale by the friend.
     const till = await friend.evaluate(() => harbor.state.furniture.find((x) => x.type === 'counter'));
-    await friend.look(till.x - 1.3, till.z + 0.9, till.x, 0.7, till.z); await friend.keyboard.press('KeyE');
+    await friend.look(till.x - 1.3, till.z + 0.9, till.x, 0.7, till.z); await friend.mouse.click(640, 360);
     ok('the friend works the till', await host.until((u) => harbor.sim.runtime.counters[u].operator?.startsWith('player:'), till.uid));
     for (let i = 0; i < 80 && !(await host.evaluate((u) => harbor.sim.runtime.counters[u].customerId, till.uid)); i++) { await host.evaluate(() => { for (let i = 0; i < 40; i++) harbor.sim.tick(0.05); }); await nap(60); }
     await nap(500); await host.look(till.x + 0.4, till.z + 3, till.x, 1.2, till.z); await host.shot('friend-at-till'); await friend.shot('till');

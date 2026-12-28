@@ -5,7 +5,7 @@ import {createKit, fmt, fmtShort, ic} from './kit.js';
 import {createHud} from './hud.js';
 import {createTutorial} from './tutorial.js';
 import {createStations} from './stations.js';
-import {createHandheld} from './handheld.js';
+import {createPhone} from './phone.js';
 import {fitPanel} from './fit.js';
 import {createCounter} from './counter.js';
 import {createBinder} from './binder.js';
@@ -44,11 +44,11 @@ export function createUI(ctx) {
   //   on: name of the object in the shop the page is laid onto   min: its smallest size in rem   prop: the object is held, so raise it
   //   walk: held in one hand, the player keeps walking   near: a note beside a person, moved by place()   wheel(e)
   env.open = (name, o) => {
-    for (const x of [...stack]) if (x.walk && x.name !== name) shut(x);
-    // A locked pointer cannot click anything, so it is let go for everything except what is used on foot.
-    if (!o.walk) try { if (document.pointerLockElement) document.exitPointerLock(); } catch { /* it was not locked */ }
+    for (const x of [...stack]) if (x.walk && x.name !== name) shut(x, true);
+    // A locked pointer cannot click anything, so it is let go.
+    try { if (document.pointerLockElement) document.exitPointerLock(); } catch { /* it was not locked */ }
     const old = stack.findIndex((p) => p.name === name);
-    if (old >= 0) shut(stack[old]);
+    if (old >= 0) shut(stack[old], true);
     const wrap = document.createElement('div');
     wrap.className = `hh-wrap${o.walk ? ' walk' : ''}${o.near ? ' near' : ''}${o.on ? ` on-${o.on}` : ''}`;
     const p = {name, wrap, ...o, from: document.activeElement, t: 0,
@@ -70,7 +70,8 @@ export function createUI(ctx) {
     if (o.sound !== false) audio.play(o.sound || 'open');
     return p;
   };
-  function shut(p) {
+  // making room: another panel follows at once, so the pointer is not taken back in between
+  function shut(p, room = false) {
     const i = stack.indexOf(p);
     if (i < 0) return;
     stack.splice(i, 1);
@@ -80,7 +81,7 @@ export function createUI(ctx) {
     hud.cover(stack.some((x) => !x.walk && !x.near), env.panelOpen());
     if (p.sound !== false) audio.play('close');
     if (stack.length) { stack.at(-1).draw(); if (p.from?.isConnected) p.from.focus?.({preventScroll: true}); }
-    else { document.getElementById('stage')?.focus?.({preventScroll: true}); actions.resume?.(); }
+    else { document.getElementById('stage')?.focus?.({preventScroll: true}); if (!room) actions.resume?.(); }
   }
   env.shut = (name) => { const p = stack.find((x) => x.name === name); if (p) shut(p); };
   env.isOpen = (name) => stack.some((x) => x.name === name);
@@ -135,7 +136,7 @@ export function createUI(ctx) {
 
   const counter = env.counter = createCounter(env), binder = createBinder(env), offer = createOffer(env);
   env.price = createPrice(env);
-  const stations = env.stations = createStations(env), hand = createHandheld(env);
+  const stations = env.stations = createStations(env), phone = createPhone(env);
   const bench = createBench(env), bot = createBot(env), report = createReport(env), friends = env.friends = createFriends(env), menu = createMenu(env);
 
   // Things worth saying out loud -------------------------------------------------------------------------------------
@@ -179,7 +180,7 @@ export function createUI(ctx) {
   // One quiet click for every control, unless the control makes its own sound.
   layer.addEventListener('click', (e) => { const b = e.target.closest?.('button'); if (b && !b.disabled && b.dataset.snd !== 'none') audio.play('tap'); }, true);
 
-  const inHand = (tab) => hand.has(tab) && (env.isOpen('scanner') || !stack.length);
+  const inHand = (tab) => phone.has(tab) && (env.isOpen('phone') || !stack.length);
   const ui = {
     update(dt) {
       env.paint();
@@ -193,17 +194,17 @@ export function createUI(ctx) {
       for (const p of [...stack]) if (due || (p.rate && p.t > 1 / p.rate)) { p.t = 0; p.draw(); }
       if (due) { dirty = false; wait = 0; }
     },
-    blocking: () => env.panelOpen(),
+    blocking: () => env.panelOpen(), phoneUp: () => env.isOpen('phone'),
     // A held page is still on its way up for a moment, and the shop has to keep moving for that.
     paused: () => stack.some((p) => p.pause && !(p.on && !p.fit?.on && p.fit?.t < 0.7)),
     prompt: (p) => hud.prompt(p), held: (o) => hud.held(o), toast: (text, tone) => hud.toast(text, tone), crosshair: (on) => hud.crosshair(on),
     openStation: (id) => stations.open(id),
-    // Without a page this raises or lowers the handheld. A page opens on the handheld when it is up or the hands are free;
-    // over another panel, or when the handheld does not carry it, it is shown flat.
-    openTablet: (tab) => (!tab ? hand.toggle() : inHand(tab) ? hand.open(tab) : stations.page(tab)), openBinder: (o = {}) => binder.open(o),
+    // Without a page this raises or lowers the phone. A page opens on the phone when it is up or the hands are free;
+    // over another panel, or when the phone has no app for it, it is shown flat.
+    openTablet: (tab) => (!tab ? phone.toggle() : inHand(tab) ? phone.open(tab) : stations.page(tab)), openBinder: (o = {}) => binder.open(o),
     openPrice: (target) => { ui.openTablet('prices'); env.price.set(target); env.redraw(); env.layer.querySelector('.pricebox')?.focus(); },
     openCounter: (uid) => counter.open(uid), openOffer: (id) => offer.open(id), openBench: (uid) => bench.open(uid), openBot: (uid) => bot.open(uid),
-    openReport: (r) => report.open(r), openMenu: () => menu.open(), refresh: () => env.redraw(), ended: (reason) => friends.ended(reason),
+    openReport: (r) => report.open(r), openMenu: (view) => menu.open(view), refresh: () => env.redraw(), ended: (reason) => friends.ended(reason),
     close() { counter.close(); while (stack.length) shut(stack.at(-1)); },
     dispose() { window.removeEventListener('keydown', onKey, true); window.removeEventListener('wheel', onWheel, true); layer.remove(); },
   };

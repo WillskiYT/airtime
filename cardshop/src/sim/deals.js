@@ -1,4 +1,4 @@
-// Visitors who bring a deal: selling you a card, swapping one, or asking for one from your binder.
+// Visitors who bring a deal: selling you a card, swapping one, or asking for one from your album.
 import {fmt} from '../core/money.js';
 import {isCents} from './market.js';
 
@@ -53,7 +53,7 @@ export function installDeals(S) {
     bus.emit('offer:done', {customerId: p.id, accepted});
   };
   function seal(p, o, cents) {
-    if (S.actor && o.wants.length) return no('They want a card from the host\'s binder');
+    if (S.actor && o.wants.length) return no('They want a card from the host\'s album');
     const has = (r) => (r.uid ? state.graded.some((g) => g.uid === r.uid) : S.loose(r.key) > 0);
     if (!o.wants.every(has)) return no('You no longer have that card');
     if (o.kind !== 'buy' && state.money < cents) return no(`You need ${fmt(cents)}`);

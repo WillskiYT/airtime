@@ -12,6 +12,7 @@ import {canvas, texture, productCell, cellOf, KIT, fitText} from './art.js';
 import {productGeometry, cartonGeometry, TINT} from './products.js';
 import {buildModel, jellyGeometry, priceTagAt} from './furniture.js';
 import {casts} from './light.js';
+import {cartonPile} from './hand.js';
 
 const PI = Math.PI, M = () => new THREE.Matrix4(), ONE = [1, 1, 1], [CW, CH] = CARD_SIZE;
 const LIES = new Set(['pack', 'comic', 'binder', 'sleeves', 'game', 'playmat']);     // laid flat on the counter
@@ -51,11 +52,12 @@ export function createContents({scene, state, sim, cards, decalTex, productTex, 
   const tags = tagSheet(), tagMat = surface({map: tags.tex, cell: true, inShelf: true});
   const recs = new Map(), models = {}, bodies = {}, glasses = {}, stockGeo = productGeometry(), stock = {}, cardPools = new Map(), cartons = new Map(), tweens = new Set();
   let sphere = null, hidden = null, held = null, dirty = {tags: true, outline: true, cartons: true}, now = 0;
-  const one = new THREE.Matrix4(), two = new THREE.Matrix4(), tre = new THREE.Matrix4();
+  const one = new THREE.Matrix4(), two = new THREE.Matrix4(), tre = new THREE.Matrix4(), seated = new THREE.Matrix4(), turned = new THREE.Matrix4();
 
   const model = (type) => (models[type] ||= buildModel(type));
   const stockPool = (cat) => (stock[cat] ||= new Pool(scene, stockGeo[cat], mats.goods, {cap: 96, name: `stock:${cat}`, sphere}));
   const cartonPool = new Pool(scene, cartonGeometry(CARTON), mats.label, {cap: 48, name: 'cartons', cast: true});
+  const openPool = new Pool(scene, cartonGeometry(CARTON, true), mats.label, {cap: 8, name: 'cartons:open', cast: true}), tosses = new Map();
   const carried = new Stream(scene, cartonPool.source, mats.label, {cap: 8, name: 'carried'});
   const quad = (() => { const g = new Geo(); g.quad(1, 1, {uv: [0, 0, 1, 1], glow: 0.75}); return g.build(); })();
   const tagPool = new Stream(scene, (() => { const g = new Geo(); g.box(1, 1, 0.0015, {mid: true, z: -0.0008, r: 0, m: 'paper', c: '#ffffff', skip: ['back'], tex: {front: [0, 0, 1, 1]}}); return g.build(); })(), tagMat, {cap: 256, name: 'tags', sphere});
@@ -174,14 +176,43 @@ export function createContents({scene, state, sim, cards, decalTex, productTex, 
       }
       if (m) { live.add(c.uid); put(c, m, level); }
     }
-    for (const [uid, r] of cartons) if (!live.has(uid)) { cartonPool.free(r.h); cartons.delete(uid); }
+    for (const [uid, r] of cartons) if (!live.has(uid)) { empty(r); cartons.delete(uid); }
     glows.dirty = true; moved();
   }
   function put(c, m, level) {
-    const cell = labelCell(c), r = cartons.get(c.uid);
-    if (r && r.key === cell.join()) { cartonPool.set(r.h, m); r.level = level; return; }
-    if (r) cartonPool.free(r.h);
-    cartons.set(c.uid, {h: cartonPool.add(m, {cell}), key: cell.join(), level});
+    const cell = labelCell(c), open = !!c.open && c.kind === 'stock', key = `${cell.join()}${open ? `|${c.qty}` : ''}`;
+    let r = cartons.get(c.uid);
+    if (r?.key !== key) {
+      if (r) empty(r);
+      r = {h: (open ? openPool : cartonPool).add(m, {cell}), key, goods: []};
+      if (open && c.qty > 0) cartonPile(c, (u, o, p) => r.goods.push({h: stockPool(p.cat).add(u, o), u: u.clone()}));
+      cartons.set(c.uid, r);
+    }
+    r.level = level; r.m = m; seat(r, tosses.has(c.uid) ? tosses.get(c.uid).now : m);
+  }
+  const empty = (r) => { r.h.pool.free(r.h); for (const g of r.goods) g.h.pool.free(g.h); };
+  const seat = (r, m) => { r.h.pool.set(r.h, m); for (const g of r.goods) g.h.pool.set(g.h, seated.multiplyMatrices(m, g.u)); };
+  // A thrown carton is already where it lands. Until it gets there it is drawn on an arc, with a small hop at the end.
+  function toss(uid, from, done) {
+    if (dirty.cartons) { placeCartons(); dirty.cartons = false; }
+    const r = cartons.get(uid);
+    if (!r) return done?.();
+    const e = r.m.elements, far = Math.hypot(e[12] - from.x, e[14] - from.z);
+    tosses.set(uid, {from, done, t: 0, d: 0.34 + far * 0.055, now: r.m.clone()}); fly(0);
+  }
+  function fly(dt) {
+    for (const [uid, f] of tosses) {
+      const r = cartons.get(uid);
+      if (!r) { tosses.delete(uid); f.done?.(); continue; }
+      f.t += dt;
+      const k = Math.min(1, f.t / f.d), hop = Math.min(1, Math.max(0, (f.t - f.d) / 0.16)), e = r.m.elements, n = f.now.copy(r.m).elements;
+      if (k < 1) {
+        const a = (1 - k) * 0.5; turned.makeRotationX(-a).premultiply(f.now.setPosition(0, 0, 0)); f.now.copy(turned);
+        n[12] = f.from.x + (e[12] - f.from.x) * k; n[14] = f.from.z + (e[14] - f.from.z) * k; n[13] = f.from.y + (e[13] - f.from.y) * k * k + 0.5 * k * (1 - k);
+      } else { if (f.done) { f.done(); f.done = null; } n[13] = e[13] + 0.05 * Math.sin(hop * PI); }
+      seat(r, f.now);
+      if (hop >= 1) { seat(r, r.m); tosses.delete(uid); moved(); }
+    }
   }
 
   // Tags, sold-out pictures and restocking hints ----------------------------------------------------------
@@ -272,7 +303,7 @@ export function createContents({scene, state, sim, cards, decalTex, productTex, 
   }
 
   const api = {
-    recs, tills, mats, stockGeo, cardGeo, cartons, model, tags, tagMat, quad, stockPool, addCard, colourOf, labelCell, placeCartons,
+    recs, tills, mats, stockGeo, cardGeo, cartons, toss, model, tags, tagMat, quad, stockPool, addCard, colourOf, labelCell, placeCartons,
     syncAll() {
       const live = new Set(state.furniture.map((f) => f.uid));
       for (const uid of [...recs.keys()]) if (!live.has(uid)) api.remove(uid);
@@ -294,6 +325,7 @@ export function createContents({scene, state, sim, cards, decalTex, productTex, 
     update(dt, t) {
       now = t;
       if (dirty.cartons) { placeCartons(); dirty.cartons = false; }
+      if (tosses.size) fly(dt);
       for (const tw of tweens) {
         tw.t += dt / tw.d;
         const e = Math.min(1, tw.t), k = 1 - (1 - e) ** 3;
@@ -311,7 +343,7 @@ export function createContents({scene, state, sim, cards, decalTex, productTex, 
       mats.outline.opacity = held ? 0.5 + 0.12 * Math.sin(now * 5) : 0.3;
       for (const set of [bodies, glasses, stock]) for (const k in set) set[k].flush();
       for (const p of cardPools.values()) p.flush();
-      cartonPool.flush(); slabPool?.flush(); jellyPool.p?.flush();
+      cartonPool.flush(); openPool.flush(); slabPool?.flush(); jellyPool.p?.flush();
     },
   };
   return api;

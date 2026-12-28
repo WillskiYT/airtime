@@ -39,7 +39,7 @@ export function ordersTab(env) {
       h('h3', null, 'This order'),
       l.length ? h('div.stack.tight', null, l.map((x) => h('div.row.sm', {key: x.product}, h('b', null, `${x.cartons}x`), h('span.grow.cut', null, PRODUCT[x.product].name), h('span', null, fmtShort(cost(PRODUCT[x.product]) * x.cartons)),
         h('button', {type: 'button', 'aria-label': `Remove ${PRODUCT[x.product].name}`, onclick: () => set(x.product, 0)}, ic('cross', 0.9)))))
-        : h('p.sm.mut', null, 'Add cartons from the list, or let the console work out what your shelves need.'),
+        : h('p.sm.mut', null, 'Add cartons from the list, or let it work out what your shelves need.'),
       btn('Fill the gaps', fill, {ic: 'bolt', title: 'Adds what your labelled shelves are missing'}),
       last && !l.length && btn('Same as last time', () => { for (const x of last) cart.set(x.product, x.cartons); env.redraw(); }),
       toggle('Straight to racks', racks, (v) => { racks = v; env.redraw(); }, 'A small fee, no carrying'),

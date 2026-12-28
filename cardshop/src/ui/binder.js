@@ -6,6 +6,8 @@ import {PRODUCTS} from '../data/products.js';
 
 const PER = 18, COLS = 6;
 
+const TURN = {ArrowRight: 1, PageDown: 1, KeyD: 1, ArrowLeft: -1, PageUp: -1, KeyA: -1, KeyE: 10, KeyQ: -10};
+
 export function createBinder(env) {
   const {state, sim, cards, actions, settings} = env;
   const sets = SETS.map((s) => s.id);
@@ -126,13 +128,13 @@ export function createBinder(env) {
     const all = sets.reduce((s, x) => s + found(x), 0);
     const pick = (label, value2, set, opts) => h('select', {'aria-label': label, onchange: (e) => { set(e.target.value); reset(); }}, opts.map(([v, t]) => h('option', {key: v, value: v, selected: v === value2}, t)));
     return h('section.hh-binder', null,
-      h('div.btop', null, h('h2.grow', null, picking() ? job?.title || 'Choose a card' : selecting() && job ? job.title : 'Binder'),
+      h('div.btop', null, h('h2.grow', null, picking() ? job?.title || 'Choose a card' : selecting() && job ? job.title : 'Card album'),
         !isOdds && search(q, (v) => { q = v; reset(); }, 'Name or number'),
         !isOdds && pick('Sort', sort, (v) => { sort = v; }, [['number', 'By number'], ['value', 'By value'], ['copies', 'By copies'], ['finish', 'By finish'], ['name', 'By name'], ...(tab === 'slabs' ? [['grade', 'By grade']] : [])]),
         !isOdds && mode === 'view' && tab !== 'slabs' && pick('Show', show, (v) => { show = v; }, [['all', 'Every card'], ['own', 'Owned'], ['missing', 'Missing'], ['spare', 'Duplicates']]),
         !isOdds && pick('Finish', finish, (v) => { finish = v; }, [['any', 'Any finish'], ...cards.FINISHES.map((f) => [String(f.id), f.name])]),
         !isOdds && pick('Element', element, (v) => { element = v; }, [['any', 'Any element'], ...cards.ELEMENTS.map((e) => [e.id, e.name])]),
-        h('button.x', {type: 'button', 'aria-label': 'Close binder', onclick: () => env.shut('binder')}, ic('cross', 0.95), 'Esc')),
+        h('button.x', {type: 'button', 'aria-label': 'Close the album', onclick: () => env.shut('binder')}, ic('cross', 0.95), 'Esc')),
       h('div.bmid', null,
         h('div.spines', {role: 'tablist', 'aria-label': 'Sections'}, spines.map(([id, name, c]) => h('button', {key: id, type: 'button', role: 'tab', 'aria-selected': String(tab === id), style: {'--c': c}, 'data-snd': 'none', onclick: () => { if (tab === id) return; tab = id; page = 0; at = null; if (sort === 'grade' && id !== 'slabs') sort = 'number'; env.audio.play('page', {dir: 1}); env.redraw(); }}, name))),
         isOdds ? odds() : [list.length ? spread(list) : h('div.leaves', {key: 'none', style: {'grid-template-columns': '1fr'}}, h('div', {style: {display: 'grid', 'place-items': 'center'}}, tab === 'slabs' ? none('grading', 'No slabs yet', 'Send a card off at the grading box outside.') : none('card', 'Nothing here', 'No card fits these filters.'))), detail()]),
@@ -156,8 +158,10 @@ export function createBinder(env) {
   }
   function key(e) {
     if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return false;
-    if (e.code === 'ArrowRight' || e.code === 'PageDown') { flip(1); return true; }
-    if (e.code === 'ArrowLeft' || e.code === 'PageUp') { flip(-1); return true; }
+    if (e.ctrlKey || e.metaKey || e.altKey) return false;
+    const by = TURN[e.code];
+    if (by) { flip(by); return true; }
+    if ((e.code === 'KeyR' || e.code === 'KeyC') && !e.repeat) { env.shut('binder'); return true; }
     return false;
   }
   // o: {pick, filter: 'graded' | null} -> one card      {select: {title, label, min, max, allow, keys}} -> a list of keys
@@ -173,7 +177,7 @@ export function createBinder(env) {
     return new Promise((done) => {
       resolve = o.pick || o.select ? done : null;
       if (!resolve) done(null);
-      env.open('binder', {label: 'Binder', on: 'binder', prop: true, min: [62, 36], view, key, sound: 'binder', close: () => { const r = resolve; resolve = null; r?.(o.select ? [] : null); }});
+      env.open('binder', {label: 'Card album', on: 'binder', prop: true, min: [62, 36], view, key, sound: 'binder', close: () => { const r = resolve; resolve = null; r?.(o.select ? [] : null); }});
     });
   }
   return {open};

@@ -62,6 +62,7 @@ export function installFriends(S, me = null) {
         const at = S.nav.nearest(x, z, 6) || {x: 4, z: 2.4};
         delete c.who;
         if (c.kind === 'stock' && c.qty < 1) { S.removeCarton(c); continue; }
+        if (c.loose) { S.stowLoose(c); continue; }
         Object.assign(c, {where: 'floor', rack: null, x: at.x, z: at.z});
         bus.emit('carton:change', {uid: c.uid});
       }
