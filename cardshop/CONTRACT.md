@@ -35,7 +35,7 @@ The unit right of the shop, seen from the concourse: one column, 4 m wide instea
 
 ## Goods on the counter
 
-`world/goods.js` gives what a visitor sets down on a counter bodies of its own (one small cannon-es world per till, packs upright). It is only for the eye: each player's browser works it out alone, nothing of it is saved or sent, and `sim.scan(uid, i)` still names an item by its place in `items`. `contents.tills.get(uid).rows[i]` holds the size and matrix that picking and highlighting use. Emits `goods:bump` {uid, v}.
+`world/goods.js` gives what a visitor sets down on a counter bodies of its own (one small cannon-es world per till; packs go down on edge like books, dropped a little carelessly so some fall). It is only for the eye: each player's browser works it out alone, nothing of it is saved or sent, and `sim.scan(uid, i)` still names an item by its place in `items`. `contents.tills.get(uid).rows[i]` holds the size and matrix that picking and highlighting use. Emits `goods:bump` {uid, v}.
 
 ## The till
 

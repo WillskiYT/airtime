@@ -1,7 +1,8 @@
 // The goods a visitor sets on the counter: they stand, topple, stay on the counter and settle.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createGoods} from '../src/world/goods.js';
+import {createGoods, letGo} from '../src/world/goods.js';
+import {createRng} from '../src/core/rng.js';
 
 const PACK = [0.11, 0.17, 0.035], AREA = {x0: -0.22, x1: 0.41, z0: -0.2, z1: 0.27}, UP = [0, 1, 0, 0];
 const make = (o) => createGoods({...AREA, ...o}), put = (g, id, x, z, q = UP) => g.add(id, PACK, {x, z, q, tall: PACK[1], foot: [PACK[0], PACK[2]], drop: 0.022});
@@ -27,4 +28,14 @@ test('a crowded counter keeps everything on it, at any frame rate', () => {
     for (let i = 0; i < n; i += 3) { g.take(i); for (let k = 0; k < 20; k++) g.step(dt); } rest(g, 6000);
     for (let i = 0; i < n; i++) if (i % 3) { const [x, y, z] = g.pose(i).p; assert.ok(x > AREA.x0 - 0.01 && x < AREA.x1 + 0.01 && z > AREA.z0 - 0.01 && z < AREA.z1 + 0.01 && y > -0.005 && y < 1, `${dt} ${i}: ${x} ${y} ${z}`); }
   }
+});
+test('packs dropped in a hurry end up a mess, a different one each time, and boxes do not', () => {
+  const rng = createRng(5), shapes = new Set(); let stand = 0, down = 0;
+  for (let k = 0; k < 30; k++) {
+    const g = make(); let shape = '';
+    for (let i = 0; i < 6; i++) { const h = letGo(rng, {pack: true}), a = (Math.PI + h.turn) / 2, l = h.lean / 2; g.add(i, PACK, {x: 0.25 - i * 0.06 + h.dx, z: h.dz, q: [Math.cos(a) * Math.sin(l), Math.sin(a) * Math.cos(l), -Math.sin(a) * Math.sin(l), Math.cos(a) * Math.cos(l)], tall: PACK[1], foot: [PACK[2], PACK[0]], drop: h.drop, push: h.push, spin: h.spin}); for (let s = 0; s < 6; s++) g.step(1 / 60); }
+    rest(g); for (let i = 0; i < 6; i++) { const up = upright(g.pose(i)); shape += up ? 1 : 0; if (up) stand++; else down++; } shapes.add(shape);
+  }
+  assert.ok(stand > 30 && down > 60, `${stand} stand, ${down} do not`); assert.ok(shapes.size > 12, `${shapes.size} different ways`);
+  for (let k = 0; k < 20; k++) { const h = letGo(rng), g = make(); g.add(0, [0.24, 0.17, 0.15], {x: 0.1, z: 0, q: UP, tall: 0.17, foot: [0.24, 0.15], drop: h.drop, push: h.push, spin: h.spin}); rest(g); assert.ok(upright(g.pose(0))); }
 });

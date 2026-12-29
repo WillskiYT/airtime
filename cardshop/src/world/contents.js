@@ -5,6 +5,7 @@ import * as L from '../core/layout.js';
 import {FURN, CARTON, CARD_SIZE} from '../data/furniture.js';
 import {PRODUCT} from '../data/products.js';
 import {fmt} from '../core/money.js';
+import {createRng, hash} from '../core/rng.js';
 import {Geo, compose, rgb} from './build.js';
 import {surface} from './material.js';
 import {Pool, Stream} from './pool.js';
@@ -13,7 +14,7 @@ import {productGeometry, cartonGeometry, TINT} from './products.js';
 import {buildModel, jellyGeometry, priceTagAt, TILL} from './furniture.js';
 import {casts} from './light.js';
 import {cartonPile} from './hand.js';
-import {createGoods} from './goods.js';
+import {createGoods, letGo} from './goods.js';
 
 const PI = Math.PI, M = () => new THREE.Matrix4(), ONE = [1, 1, 1], [CW, CH] = CARD_SIZE;
 const LIES = new Set(['comic', 'binder', 'sleeves', 'game', 'playmat']);     // laid flat on the counter
@@ -263,7 +264,8 @@ export function createContents({scene, state, sim, cards, decalTex, productTex, 
   function arrange(items) {
     const out = items.map((it) => {
       const p = it.type === 'product' ? PRODUCT[it.id] : null, flat = !p || LIES.has(p.cat), [w, h, d] = sizeOf(it), deep = flat ? h : d;
-      return {w, tall: flat ? d : h, deep, flat, room: p?.cat === 'pack' ? 0.05 : 0.012, bad: p && !flat && ['pack', 'plush'].includes(p.cat), front: p?.cat === 'pack' || w * deep < 0.012};
+      if (p?.cat === 'pack') return {w: d, tall: h, deep: w, flat: false, beside: 0.026, bad: true, front: true};      // on edge, like books
+      return {w, tall: flat ? d : h, deep, flat, beside: 0.012, bad: p && !flat && p.cat === 'plush', front: w * deep < 0.012};
     }), done = [];
     for (const a of [...out].sort((p, q) => p.front - q.front || q.w * q.deep - p.w * p.deep)) {
       let best = Infinity;
@@ -272,7 +274,7 @@ export function createContents({scene, state, sim, cards, decalTex, productTex, 
         const z0 = G.z0 + a.deep / 2, z1 = Math.max(z0, G.z1 - a.deep / 2);
         for (let z = z0; z < z1 + 1e-6; z += 0.02) {
           let top = 0;
-          for (const o of done) { const gap = Math.max(a.room, o.room); if (Math.abs(o.x - x) < (o.w + a.w) / 2 + 0.012 && Math.abs(o.z - z) < (o.deep + a.deep) / 2 + (o.front && a.front ? gap : 0.012)) top = Math.max(top, o.top + (o.bad ? 1 : 0)); }
+          for (const o of done) { if (Math.abs(o.x - x) < (o.w + a.w) / 2 + Math.max(a.beside, o.beside) && Math.abs(o.z - z) < (o.deep + a.deep) / 2 + 0.012) top = Math.max(top, o.top + (o.bad ? 1 : 0)); }
           const cost = top * 100 + (a.front ? z - z0 : z1 - z) + (G.x1 - x) * 0.05;
           if (cost < best) { best = cost; a.x = x; a.z = z; a.top = top % 1 + a.tall; }
         }
@@ -284,9 +286,9 @@ export function createContents({scene, state, sim, cards, decalTex, productTex, 
     return out;
   }
   function setDown(till, r, i) {
-    const a = r.a, w = (n) => ((i * 7919 + n * 104729 + String(till.who).length * 31) % 17 - 8) / 8;                                  // a hand is never quite steady
-    turn_.setFromRotationMatrix(compose({rx: a.flat ? -PI / 2 : w(1) * 0.02, ry: PI + w(2) * 0.09, rz: a.flat ? 0 : w(3) * 0.02}, two));
-    till.goods.add(i, r.size, {x: a.x, z: a.z, q: turn_.toArray(), tall: a.tall, foot: [a.w, a.deep], drop: a.flat ? 0.035 : 0.022, soft: r.it.type === 'product' && PRODUCT[r.it.id].cat === 'plush'});
+    const a = r.a, cat = r.it.type === 'product' ? PRODUCT[r.it.id].cat : '', how = letGo(till.dice, {pack: cat === 'pack', flat: a.flat});
+    turn_.setFromRotationMatrix(compose({rx: a.flat ? -PI / 2 : how.lean, ry: PI + how.turn, rz: how.roll}, two));
+    till.goods.add(i, r.size, {x: a.x + how.dx, z: a.z + how.dz, q: turn_.toArray(), tall: a.tall, foot: [a.w, a.deep], drop: how.drop, push: how.push, spin: how.spin, soft: cat === 'plush'});
   }
   function drawItem(rec, r, s) {
     const p = r.it.type === 'product' ? PRODUCT[r.it.id] : null;
@@ -308,7 +310,7 @@ export function createContents({scene, state, sim, cards, decalTex, productTex, 
       if (!till) {
         const a = arrange(items), goods = createGoods({x0: G.x0 - 0.02, x1: G.x1 + 0.03, z0: G.z0 - 0.02, z1: G.z1 + 0.03, onKnock: (v) => knock(uid, v)});
         // k: 0 on the counter, 1 in the bag. wait: how long until the visitor sets it down.
-        till = {who: c.customerId, goods, moving: true, rows: items.map((it, i) => ({it, a: a[i], size: sizeOf(it), k: it.scanned ? 1 : 0, wait: i * 0.09, hs: null, at: new THREE.Vector3(), q: new THREE.Quaternion(), m: M(), from: null}))};
+        till = {who: c.customerId, dice: createRng(hash(`${c.customerId}:${items.length}`)), goods, moving: true, rows: items.map((it, i) => ({it, a: a[i], size: sizeOf(it), k: it.scanned ? 1 : 0, wait: i * 0.09, hs: null, at: new THREE.Vector3(), q: new THREE.Quaternion(), m: M(), from: null}))};
         tills.set(uid, till);
       }
       till.rows.forEach((r, i) => {
