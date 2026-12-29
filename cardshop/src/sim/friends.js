@@ -63,7 +63,7 @@ export function installFriends(S, me = null) {
         delete c.who;
         if (c.kind === 'stock' && c.qty < 1) { S.removeCarton(c); continue; }
         if (c.loose) { S.stowLoose(c); continue; }
-        Object.assign(c, {where: 'floor', rack: null, x: at.x, z: at.z});
+        Object.assign(c, {where: 'floor', rack: null, x: at.x, z: at.z}); S.perch(c);
         bus.emit('carton:change', {uid: c.uid});
       }
       for (const c of Object.values(run.counters)) if (c.operator === `player:${id}`) c.operator = null;

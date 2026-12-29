@@ -1,12 +1,12 @@
 // Orders and Furniture: everything that arrives in a carton.
 import {h, plural} from '../dom.js';
-import {btn, fmt, fmtShort, ic, seg, stepper, search, has, none, toggle} from '../kit.js';
+import {btn, fmt, fmtShort, ic, seg, stepper, search, has, none} from '../kit.js';
 import {PRODUCTS, PRODUCT, CATEGORY_NAMES} from '../../data/products.js';
 import {FURNITURE, FURN} from '../../data/furniture.js';
 
 export function ordersTab(env) {
   const {state, sim} = env, cart = new Map();
-  let q = '', cat = 'all', low = false, racks = false, last = null;
+  let q = '', cat = 'all', low = false, last = null;
   const owned = () => PRODUCTS.filter((p) => !p.crafted && state.licenses.includes(p.id));
   const set = (id, n) => { n > 0 ? cart.set(id, n) : cart.delete(id); env.redraw(); };
   const lines = () => [...cart].map(([product, cartons]) => ({product, cartons}));
@@ -20,9 +20,9 @@ export function ordersTab(env) {
   }
   function place() {
     const l = lines();
-    if (env.run(sim.order(l, {toRacks: racks}), {sound: 'order', text: 'Order placed'})) { last = l; cart.clear(); env.redraw(); }
+    if (env.run(sim.order(l), {sound: 'order', text: 'Order placed'})) { last = l; cart.clear(); env.redraw(); }
   }
-  const quote = () => { const r = sim.quote(lines(), {toRacks: racks}); return r.ok ? r : {goods: 0, fee: 0, total: 0, reason: r.reason}; };
+  const quote = () => { const r = sim.quote(lines()); return r.ok ? r : {total: 0, reason: r.reason}; };
 
   function row(p) {
     const s = env.stockOf(p.id), n = cart.get(p.id) || 0, low1 = env.isLow(p.id), c = cost(p);
@@ -42,8 +42,7 @@ export function ordersTab(env) {
         : h('p.sm.mut', null, 'Add cartons from the list, or let it work out what your shelves need.'),
       btn('Fill the gaps', fill, {ic: 'bolt', title: 'Adds what your labelled shelves are missing'}),
       last && !l.length && btn('Same as last time', () => { for (const x of last) cart.set(x.product, x.cartons); env.redraw(); }),
-      toggle('Straight to racks', racks, (v) => { racks = v; env.redraw(); }, 'A small fee, no carrying'),
-      l.length > 0 && h('div.kv', null, z.fee > 0 && h('span', {key: 'a'}, 'Goods'), z.fee > 0 && h('span', {key: 'b'}, fmt(z.goods)), z.fee > 0 && h('span', {key: 'e'}, 'Rack service'), z.fee > 0 && h('span', {key: 'f'}, fmt(z.fee)),
+      l.length > 0 && h('div.kv', null, 
         h('b', {key: 'g'}, 'Total'), h('b', {key: 'h'}, fmt(z.total)), h('span.mut', {key: 'i'}, 'Left after'), h('span', {key: 'j', class: after < 0 ? 'loss' : ''}, fmt(after))),
       z.reason && l.length > 0 && h('p.sm.loss', null, z.reason),
       l.length > 0 && btn(after < 0 ? 'Not enough money' : `Order for ${fmtShort(z.total)}`, place, {cls: 'go', disabled: after < 0 || !!z.reason, snd: 'none'}),
@@ -80,7 +79,7 @@ export function furnitureTab(env) {
     const locked = state.level < t.level, poor = state.money < t.cost;
     return h('div.tile', {key: t.id, class: locked ? 'dim' : ''}, h('div.row', null, env.porthole(t.id, 'furniture', '4.2rem'), h('span.grow', null, h('b', null, t.name), h('small', null, t.mount === 'wall' ? `Hangs on a wall, ${t.size[0].toFixed(1)} m wide` : size(t)))),
       h('span.sm', null, holds(t) || {recycler: 'Clears away empty cartons', bench: 'Bundles and fuses spare cards', packbot: 'Rips packs while you work', purifier: 'Clears moondust around it', counter: 'Take payments here'}[t.id] || ''),
-      h('div.acts', null, locked ? h('span.pill', null, ic('lock', 0.95), `Rank ${t.level}`) : btn(`Order, ${fmtShort(t.cost)}`, () => env.run(sim.order([{furn: t.id, qty: 1}], {}), {sound: 'order', text: `${t.name} is on its way`}), {cls: 'go small', disabled: poor, snd: 'none'})));
+      h('div.acts', null, locked ? h('span.pill', null, ic('lock', 0.95), `Level ${t.level}`) : btn(`Order, ${fmtShort(t.cost)}`, () => env.run(sim.order([{furn: t.id, qty: 1}], {}), {sound: 'order', text: `${t.name} is on its way`}), {cls: 'go small', disabled: poor, snd: 'none'})));
   }
   function mine(f) {
     const t = FURN[f.type], stock = f.slots?.reduce((n, s) => n + (s?.qty || 0), 0) || 0, up = f.cards?.filter(Boolean).length || 0;

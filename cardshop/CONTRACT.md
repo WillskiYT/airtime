@@ -15,11 +15,27 @@ Grounded and realistic. A real card shop that happens to be a rented unit on an 
 - Textures may come from Poly Haven or ambientCG (both CC0). List every asset and its license in `assets/LICENSES.md`. Nothing with a real brand, logo or trademark.
 - The shop, its layout, fixtures, signs and brand are our own design. Do not reproduce the store, fixtures, characters or interface of any existing game.
 - Assets live in `assets/` next to `index.html` and load by relative URL with a real progress bar. First load under 25 MB in total. The game must still start, with simple stand-ins, if a file fails to load.
-- Interface: dark, flat, tight and quiet. Near-black panels, thin lines, small radii (4 px at most), white text, one amber accent `#e8a33d`, green `#5fb878` for money in, red `#d9534f` for money out. Condensed, businesslike type hierarchy. No bubbles, no thick coloured borders, no bouncing.
+- Interface: dark, flat, tight and quiet in the shop, on the wall console and the notice board. The phone's own apps and its websites are bright, rounded and coloured instead (see The phone's websites). Near-black panels, thin lines, small radii (4 px at most), white text, one amber accent `#e8a33d`, green `#5fb878` for money in, red `#d9534f` for money out. Condensed, businesslike type hierarchy. No bubbles, no thick coloured borders, no bouncing.
 
 ## Building B
 
 The unit right of the shop, seen from the concourse: one column, 4 m wide instead of 6 (`layout.room(m)` gives the floor of any module, `len` the length of a wall run). `leaseLot()` adds modules (1,0) and (1,1) with `b: true`, both as stock room. `layout.LOT` holds its street door and the inner door, near the back of the shop's right wall, behind the counter. Runs between the two buildings are `divider` with `party: true`; only the one at `LOT.link.cz` has a gap. Its street door (`LOT.front`) and the inner door are hinged and open by themselves for anyone near. The street door costs extra in the path grid, so visitors use the main entrance. Every gap can sit off centre, so read `run.gap` instead of assuming the middle. Saves from before building B that already grew right keep those modules without `b`, and `lotTaken` is true.
+
+## The phone's websites
+
+`ui/web/index.js` is a browser that fills the screen (panel `web`): a strip with the day, level and money, an address bar that doubles as the search, back and forward, and one dialog at a time. Sites: `supply.js` (page `orders`, and `licences`), `furniture.js`, `works.js` (page `shop`) and `guide.js` (page `market`). Closing it returns to the phone; Tab puts both away. `env.web.has(id)` says whether a page is a website, and `ui.openTablet(id)` picks the right place. `ui/apps.js` holds the apps with a page of their own on the phone: reviews, hiring and bills. Colours come from the same variables as the rest, set again on `.hh-web` in `web.css`. `state.reviews` (newest first, at most 40) is written by the sim as visitors leave.
+
+## The sky
+
+`assets/sky/milkyway.webp` and `stars.bin` are made from NASA's Deep Star Maps by `tools/sky.py`. `world/sky.js` draws the picture as a dome and the 9000 brightest stars as points in their true places. Without the files it falls back to a drawn sky.
+
+## Boxes
+
+`sim/boxes.js` gives every carton on the floor a rigid body (cannon-es) and runs only on the host, only while something moves. A carton has `x`, `z`, `y` (height of its underside while upright) and, once it has moved, `q`; `layout.cartonPose(c)` turns that into a centre and a quaternion for everyone who draws or picks it. Code that sets a carton down by hand sets `x` and `z` and calls `S.perch(c)`. `sim.throwBox(uid, [x, y, z], [vx, vy, vz])` lets go of a held one. Events: `box:bump` {uid, x, z, v}, `box:hit` {uid, id, v}. Boxes nobody could reach go back to the delivery pad.
+
+## Goods on the counter
+
+`world/goods.js` gives what a visitor sets down on a counter bodies of its own (one small cannon-es world per till, packs upright). It is only for the eye: each player's browser works it out alone, nothing of it is saved or sent, and `sim.scan(uid, i)` still names an item by its place in `items`. `contents.tills.get(uid).rows[i]` holds the size and matrix that picking and highlighting use. Emits `goods:bump` {uid, v}.
 
 ## The till
 
@@ -114,8 +130,8 @@ Offer: `{customerId, kind: 'sell'|'trade'|'buy', gives: [CardRef], wants: [CardR
 Commands. Each returns `{ok: true, ...data}` or `{ok: false, reason: 'short sentence for a toast'}`:
 ```
 Day        setOpen(bool)  finishDay() -> {report}  startNextDay()
-Orders     order(lines: [{product, cartons} | {furn, qty}], {toRacks: bool})  (toRacks: small fee, goes straight to free rack space)  quote(lines)  buyLicense(productId)  buyModule(cx, cz, kind)  setModuleKind(cx, cz, kind)  leaseLot()
-           buyStyle(id)  setStyle(slot, id)  payBills()  takeLoan(cents)  repayLoan(cents)
+Orders     order(lines: [{product, cartons} | {furn, qty}])  (always lands on the delivery pad)  quote(lines)  buyLicense(productId)  buyModule(cx, cz, kind)  setModuleKind(cx, cz, kind)  leaseLot()
+           buyStyle(id)  setStyle(slot, id)  payBills('rent' | 'power' | 'wages' | nothing for all)  takeLoan(cents)  repayLoan(cents)
 Prices     setPrice(productId, cents)  setCardPrice(furnUid, slot, cents)  suggest(productId)  marketPrice(productId)  cardValue(ref)
            setPriceRule(category, {markup: percent, round: 'none'|'quarter'|'whole'} | null)   rules reprice automatically each morning
            buyChance(productId, cents) -> 0..1   (shown live while the player drags a price)
@@ -224,7 +240,9 @@ Up to four people share one shop. The host's browser runs the only real simulati
 - `sim/friends.js`: `sim.as(id, fn)` runs `fn` as a friend by swapping the personal fields in `BINDER`. `S.actor` is the current player (null: host), `S.me()` the operator name, `S.elsewhere(carton)` true when another player holds it, `S.returnRef(ref)` sends a card on show home to its `owner`. Never compare an operator with `'player'` directly; use `sim.me()` or `sim.isPlayer()`.
 - `host.js`: checks and runs commands, and ten times a second sends each friend what changed. New private state must be added to `PRIVATE`. Fields of a person that the screen needs belong in `PERSON`.
 - `guest.js`: replaces the listed commands on the friend's `sim`, applies updates, and turns differences into the usual `furniture`, `carton`, `slot`, `cardslot`, `module`, `style` and `price` events.
-- `link.js`: WebRTC through PeerJS and its free public introduction service. `?signal=PORT` on localhost uses a local one, which `test/e2e/coop.cjs` does.
+- `link.js`: finds the other browser. A direct WebRTC line through PeerJS and its free public introduction service gets a six second head start, then `relay.js` is tried too and the first line wins. PeerJS's own TURN relays no longer exist, so without the second way two strict home networks never meet. `?signal=PORT` and `?relay=PORT` on localhost use local services, which `test/e2e/coop.cjs` does.
+- `relay.js`, `mqtt.js`: the same kind of line through public MQTT brokers. Packets are sealed with a key made from the invite code (PBKDF2, AES-GCM), split at 30 KB because the brokers drop bigger ones, and numbered. The broker sees sizes, times and addresses, never content or code.
+- The invite code is kept in the host's browser (`room:NETID`), so a link works again whenever that shop is open. Stop or Remove ends it.
 - In the interface, use `env.ask(() => sim.command(), (result) => ...)` for `ask` commands, so the same code works alone and in a friend's shop. `sim.remote` is true for a friend.
 - With friends in the shop time never stops, including for menus and hidden tabs.
 

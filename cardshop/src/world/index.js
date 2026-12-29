@@ -50,7 +50,7 @@ export function createWorld({renderer, state, sim, bus, cards, settings = {}}) {
   for (const k in sheets) tex[k] = texture(sheets[k][0], {aniso: 8});
 
   const light = createLight({renderer, scene, state}), space = createSky(scene), station = createStation(scene, state, cards), fixtures = createFixtures(scene, station.paint), glows = {dirty: true, list: []}, till = createTill({scene, decalTex: tex.decals, nameOf: (it) => (it.type === 'product' ? PRODUCT[it.id].name : cards.cardInfo((it.ref || it).key).name), counters: () => contents});
-  const contents = createContents({scene, state, sim, cards, decalTex: tex.decals, productTex: tex.products, labelTex: tex.labels, glows, moved: () => light.dirty()});
+  const contents = createContents({scene, state, sim, cards, decalTex: tex.decals, productTex: tex.products, labelTex: tex.labels, glows, moved: () => light.dirty(), knock: (uid, v) => bus?.emit?.('goods:bump', {uid, v})});
   const makeCrowd = Object.assign((parent) => createCrowd(parent, loaded.people), {people: loaded.people}), crowd = createCrowd(scene, loaded.people, {maxAniso: 8});
   const hand = createHand({camera, state, contents, productTex: tex.products, labelTex: tex.labels, decalTex: tex.decals});
   const picker = createPicker({state, sim, contents, crowd, station, hand: () => hand.held, till: () => till});
@@ -111,13 +111,14 @@ export function createWorld({renderer, state, sim, bus, cards, settings = {}}) {
       if (hit.kind === 'slot') { const s = T.slots[hit.slot]; frame.copy(rec.m).multiply(compose({x: s.x, y: s.y, z: s.z, ry: s.face < 0 ? PI : 0}, stub)); bracket(frame, -s.w / 2 - 0.008, s.w / 2 + 0.008, 0.012, s.h - 0.03, 0, s.d / 2 + 0.035, true); }
       else if (hit.kind === 'cardSlot') { const s = T.cardSlots[hit.slot]; frame.copy(rec.m).multiply(compose({x: s.x, y: s.y, z: s.z, rx: -s.tilt}, stub)); bracket(frame, -CARD_SIZE[0] / 2 - 0.014, CARD_SIZE[0] / 2 + 0.014, -0.014, CARD_SIZE[1] + 0.014, 0, 0.012, true); }
       else if (hit.kind === 'rackSlot') { const s = T.rackSlots[hit.slot]; bracket(rec.m, s.x - CARTON[0] / 2 - 0.01, s.x + CARTON[0] / 2 + 0.01, s.y, s.y + CARTON[1] + 0.02, s.z - 0.2, s.z + 0.29); }
-      else if (hit.kind === 'checkoutItem') { const r = contents.tills.get(hit.uid)?.rows[hit.slot]; if (r) bracket(rec.m, r.at.x - r.a.w / 2 - 0.012, r.at.x + r.a.w / 2 + 0.012, r.at.y, r.at.y + r.a.h + 0.012, r.at.z - r.a.d / 2 - 0.012, r.at.z + r.a.d / 2 + 0.012); }
+      else if (hit.kind === 'checkoutItem') { const r = contents.tills.get(hit.uid)?.rows[hit.slot]; if (r) { const [x, y, z] = r.size.map((v) => v / 2 + 0.01); bracket(frame.copy(rec.m).multiply(r.m), -x, x, -y, y, -z, z); } }
       else bracket(rec.m, -T.size[0] / 2 - e, T.size[0] / 2 + e, T.flat ? 0.015 : 0.01, T.size[1] + e, -T.size[2] / 2 - (T.mount === 'wall' ? 0 : e), T.size[2] / 2 + e);
     } else if (hit.kind === 'carton') {
       const c = state.cartons.find((x) => x.uid === hit.uid);
-      if (c) { const y = contents.levelOf(c.uid) * CARTON[1]; bracket(compose({x: c.x, z: c.z, y, ry: c.rot * PI / 2}, frame), -CARTON[0] / 2 - e, CARTON[0] / 2 + e, 0.004, CARTON[1] + e, -CARTON[2] / 2 - e, CARTON[2] / 2 + e); }
+      const at = c && contents.boxAt(c.uid);
+      if (at) { bracket(frame.copy(at), -CARTON[0] / 2 - e, CARTON[0] / 2 + e, 0.004, CARTON[1] + e, -CARTON[2] / 2 - e, CARTON[2] / 2 + e); }
     } else if (hit.kind === 'openSign') { const s = station.signAt, face = camera.position.z > 0 ? 1 : -1; bracket(frame.identity(), s.x - s.w / 2 - e, s.x + s.w / 2 + e, s.y - s.h / 2 - e, s.y + s.h / 2 + e, 0, face * (s.z + 0.04), true); }
-    else if (hit.kind === 'lease') bracket(frame.identity(), L.LOT.front.x - 0.62, L.LOT.front.x + 1.25, 0.02, 2.2, 0, 0.14, true);
+    else if (hit.kind === 'lease') bracket(frame.identity(), L.LOT.front.x - 1.24, L.LOT.front.x + 1.24, 0.02, 2.2, 0, 0.14, true);
     else if (hit.kind === 'dust') { const d = state.dust.find((x) => x.id === hit.uid); if (d) bracket(frame.identity(), d.x - 0.26, d.x + 0.26, 0.012, 0.12, d.z - 0.24, d.z + 0.24); }
   }
 
@@ -131,7 +132,10 @@ export function createWorld({renderer, state, sim, bus, cards, settings = {}}) {
       for (const s of T.seats) { const w = L.localToWorld(f, s.x, s.z); fixedShadows.push([w.x, 0.012, w.z, 0.55, CELL.shadow, 1, 0, 0.4]); }
       for (const q of contents.model(f.type).glows) { const w = L.localToWorld(f, q.x, q.z), c = rgb(q.color); fixedGlows.push([w.x, q.y + (T.y || 0) + (q.flat ? 0.02 : 0), w.z, q.size, q.a, c, q.flat ? 1 : 0, q.aspect || 1]); }
     }
-    for (const c of state.cartons) if (c.where === 'floor' && contents.levelOf(c.uid) === 0) { fixedShadows.push([c.x, 0.013, c.z, 0.62, CELL.softbox, 1.22, c.rot * PI / 2, 0.5]); }
+    for (const c of state.cartons) {
+      const m = c.where === 'floor' && contents.boxAt(c.uid)?.elements, y = m ? m[13] + m[5] * CARTON[1] / 2 - CARTON[1] / 2 : 9;        // fades as the box leaves the floor
+      if (y < 0.36) fixedShadows.push([m[12] + m[4] * CARTON[1] / 2, 0.013, m[14] + m[6] * CARTON[1] / 2, 0.62, CELL.softbox, 1.22, Math.atan2(-m[2], m[0]), 0.5 * (1 - Math.max(0, y) / 0.36)]);
+    }
     for (const [x, y, z, size, color, a] of station.glows()) fixedGlows.push([x, y, z, size, a, rgb(color), 0, 1]);
   }
 
@@ -255,7 +259,7 @@ export function createWorld({renderer, state, sim, bus, cards, settings = {}}) {
       ghost.visible = true; ghost.position.set(g.x, T.y || 0, g.z); ghost.rotation.y = g.rot * PI / 2;
       ghostBody.material = pad.material = g.ok ? ghostMat.ok : ghostMat.no; pad.visible = T.mount === 'floor';
     },
-    toss: (uid, from, done) => contents.toss(uid, from, done),
+    windUp(k) { hand.wind = k; },                                     // how far a throw is drawn back, 0 to 1
     hold(h) { hand.set(h); contents.setHeld(hand.carton()); },
     counterView(uid) {
       const rec = contents.recs.get(uid);

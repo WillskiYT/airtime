@@ -5,7 +5,7 @@ import {LOT} from '../src/core/layout.js';
 test('orders, delivery and racks', () => {
   const g = boot(), {sim, state} = g;
   bad(sim.quote([])); bad(sim.quote([{product: 'nope', cartons: 1}])); bad(sim.quote([{product: 'bbox_dawn', cartons: 1}]), /licence/);
-  bad(sim.quote([{product: 'pack_dawn', cartons: 0}])); bad(sim.quote([{product: 'pack_dawn', cartons: 1.5}])); bad(sim.quote([{furn: 'statue_drift', qty: 1}]), /rank 20/); bad(sim.quote([{product: 'bulk_s', cartons: 1}]));
+  bad(sim.quote([{product: 'pack_dawn', cartons: 0}])); bad(sim.quote([{product: 'pack_dawn', cartons: 1.5}])); bad(sim.quote([{furn: 'statue_drift', qty: 1}]), /level 20/); bad(sim.quote([{product: 'bulk_s', cartons: 1}]));
   const money = state.money, q = good(sim.quote([{product: 'pack_dawn', cartons: 2}]));
   good(sim.order([{product: 'pack_dawn', cartons: 2}]));
   assert.equal(state.money, money - q.total);
@@ -14,12 +14,10 @@ test('orders, delivery and racks', () => {
   assert.equal(g.events['order:arrived'], 1);
   assert.equal(state.cartons.length, 4);
   rich(g);
-  bad(sim.order([{product: 'pack_dawn', cartons: 1}], {toRacks: true}), /rack/);
   const rack = good(sim.place(kit(g, 'rack_small'), 2.6, -9, 3)).uid;
-  assert.equal(good(sim.quote([{product: 'pack_dawn', cartons: 2}], {toRacks: true})).fee > 0, true);
-  good(sim.order([{product: 'pack_dawn', cartons: 6}], {toRacks: true}));
-  bad(sim.order([{product: 'pack_dawn', cartons: 1}], {toRacks: true}), /rack/);
-  run(g, 13);
+  good(sim.order([{product: 'pack_dawn', cartons: 6}], {toRacks: true})); run(g, 13);
+  assert.equal(state.cartons.filter((c) => c.where === 'rack').length, 0, 'orders always land outside');
+  state.cartons.filter((c) => c.kind === 'stock').slice(-6).forEach((c, i) => { good(sim.pickUp(c.uid)); good(sim.toRack(c.uid, rack, i)); });
   assert.equal(state.cartons.filter((c) => c.where === 'rack').length, 6);
   bad(sim.fromRack(rack, 99)); const c = good(sim.fromRack(rack, 0)).uid; bad(sim.fromRack(rack, 1), /full/);
   bad(sim.toRack(c, rack, 1), /taken/); bad(sim.toRack(c, 1, 0), /rack/); good(sim.toRack(c, rack, 0)); bad(sim.toRack(c, rack, 0));
@@ -73,17 +71,17 @@ test('furniture: placing, moving, packing with contents, selling', () => {
 
 test('modules, styles and appeal', () => {
   const g = boot(), {sim, state} = g;
-  bad(sim.buyModule(0, 2, 'shop'), /rank/); rich(g, 2, 100); bad(sim.buyModule(0, 2, 'shop'), /costs/); rich(g);
+  bad(sim.buyModule(0, 2, 'shop'), /level/); rich(g, 2, 100); bad(sim.buyModule(0, 2, 'shop'), /costs/); rich(g);
   bad(sim.buyModule(-2, 3, 'shop'), /dock/); bad(sim.buyModule(0, 2, 'disco')); good(sim.buyModule(0, 2, 'storage')); bad(sim.buyModule(0, 2, 'shop'));
   bad(sim.setModuleKind(0, 0, 'storage'), /front/); bad(sim.setModuleKind(2, 2, 'shop')); bad(sim.setModuleKind(0, 2, 'storage'), /already/); good(sim.setModuleKind(0, 2, 'shop'));
   bad(sim.setStyle('wall', 'dusk'), /Buy/); bad(sim.setStyle('floor', 'dusk')); bad(sim.buyStyle('nope')); const was = state.appeal; good(sim.buyStyle('dusk')); bad(sim.buyStyle('dusk'), /own/); good(sim.setStyle('wall', 'dusk')); assert.ok(state.appeal > was);
-  state.level = 1; bad(sim.buyStyle('starmap'), /rank/); state.level = 30; state.money = 0; bad(sim.buyStyle('starmap'), /costs/);
+  state.level = 1; bad(sim.buyStyle('starmap'), /level/); state.level = 30; state.money = 0; bad(sim.buyStyle('starmap'), /costs/);
   assert.ok(sim.moduleQuote().cost > 0);
 });
 
 test('building B', () => {
   const g = boot(), {sim, state} = g, D = LOT.door;
-  bad(sim.leaseLot(), /rank/); rich(g, 3, 100); bad(sim.leaseLot(), /costs/); rich(g, 3); bad(sim.buyModule(1, 0, 'shop'), /building B/i);
+  bad(sim.leaseLot(), /level/); rich(g, 3, 100); bad(sim.leaseLot(), /costs/); rich(g, 3); bad(sim.buyModule(1, 0, 'shop'), /building B/i);
   const far = g.S.nav.path({x: 0, z: 3}, {x: 5, z: -9}); assert.ok(!far, 'closed before the lease');
   const block = good(sim.place(kit(g, 'case_table'), 2.5, D.z, 3)); bad(sim.leaseLot(), /Move .* door/); assert.equal(state.modules.length, 2); assert.ok(block);
   const f = state.furniture.at(-1); good(sim.pack(f.uid));
@@ -103,7 +101,7 @@ test('prices, rules, licences and the market', () => {
   for (let r = 0.5; r < 2; r += 0.05) { const c = sim.buyChance('pack_dawn', Math.round(m * r)); assert.ok(c >= 0 && c <= 1 && c <= last); last = c; }
   assert.ok(sim.buyChance('pack_dawn', m) > 0.85 && sim.buyChance('pack_dawn', m * 1.5) < 0.05);
   assert.ok(sim.suggest('pack_dawn') > sim.unitCost('pack_dawn'));
-  bad(sim.buyLicense('nope')); bad(sim.buyLicense('pack_dawn'), /already/); bad(sim.buyLicense('bbox_dawn'), /rank/); rich(g, 30, 0); bad(sim.buyLicense('bbox_dawn'), /costs/); rich(g); good(sim.buyLicense('bbox_dawn'));
+  bad(sim.buyLicense('nope')); bad(sim.buyLicense('pack_dawn'), /already/); bad(sim.buyLicense('bbox_dawn'), /level/); rich(g, 30, 0); bad(sim.buyLicense('bbox_dawn'), /costs/); rich(g); good(sim.buyLicense('bbox_dawn'));
   bad(sim.setPriceRule('nope', {markup: 1})); bad(sim.setPriceRule('pack', {markup: 900})); bad(sim.setPriceRule('pack', {markup: 5, round: 'odd'}));
   good(sim.setPriceRule('pack', {markup: 10, round: 'quarter'})); assert.equal(state.prices.pack_dawn % 25, 0); assert.equal(state.prices.pack_dawn, Math.round(m * 1.1 / 25) * 25);
   good(sim.finishDay()); good(sim.startNextDay());
@@ -144,7 +142,7 @@ test('grading agrees with the loupe', () => {
   for (const cards of [stub, real]) {
     const g = rich(boot({cards}), 3), {sim, state} = g, key = 'dawn-03-3';
     bad(sim.inspect(key), /do not have/); state.cards[key] = 6; state.seen[key] = 1;
-    bad(sim.gradeSend([key], 'dock'), /rank/); state.level = 20; bad(sim.gradeSend([key], 'nope')); bad(sim.gradeSend([], 'dock')); bad(sim.gradeSend(Array(7).fill(key), 'dock')); bad(sim.gradeCollect(), /Nothing/);
+    bad(sim.gradeSend([key], 'dock'), /level/); state.level = 20; bad(sim.gradeSend([key], 'nope')); bad(sim.gradeSend([], 'dock')); bad(sim.gradeSend(Array(7).fill(key), 'dock')); bad(sim.gradeCollect(), /Nothing/);
     const check = ledger(g), ranges = [];
     for (let i = 0; i < 6; i++) { const a = good(sim.inspect(key)), b = good(sim.inspect(key)); assert.deepEqual(a, b, 'looking twice changes nothing'); ranges.push(a.range); assert.equal(good(sim.gradeQuote([key], 'dock')).fee, good(sim.gradeSend([key], 'dock')).fee); }
     check(); bad(sim.gradeCollect(), /lab/);

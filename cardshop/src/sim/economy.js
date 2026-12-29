@@ -4,6 +4,7 @@ import {FURNITURE} from '../data/furniture.js';
 import {STYLES} from '../data/styles.js';
 import {CREW} from '../data/crew.js';
 import {EVENTS, GRADE_SERVICES} from '../data/events.js';
+import * as L from '../core/layout.js';
 import {fmt} from '../core/money.js';
 import {REASONS} from './people.js';
 
@@ -122,10 +123,10 @@ export function installEconomy(S) {
     const worth = state.cartons.reduce((n, c) => n + (c.kind === 'stock' ? S.marketPrice(c.product) * c.qty : 0), 0)
       + state.furniture.reduce((n, f) => n + f.slots.reduce((k, s) => k + (s?.qty ? S.marketPrice(s.product) * s.qty : 0), 0) + f.cards.reduce((k, c) => k + (c && !S.FURN[f.type].notForSale ? S.cardValue(c) : 0), 0), 0);
     if (state.money + worth >= 14000) return;
-    S.addCarton({product: 'pack_dawn', qty: 32}, 4, 2.4);
-    S.addCarton({product: 'pack_dawn', qty: 32}, 4.9, 2.4);
-    if (!state.furniture.some((f) => f.type.startsWith('shelf')) && !state.cartons.some((c) => c.furn?.startsWith('shelf'))) S.addCarton({kind: 'furniture', furn: 'shelf_wall', qty: 1}, 5.6, 2.4);
-    if (!S.counters().length && !state.cartons.some((c) => c.furn === 'counter')) S.addCarton({kind: 'furniture', furn: 'counter', qty: 1}, 5.6, 2.9);
+    S.addCarton({product: 'pack_dawn', qty: 32}, L.PAD.x - 0.6, 2.4);
+    S.addCarton({product: 'pack_dawn', qty: 32}, L.PAD.x + 0.3, 2.4);
+    if (!state.furniture.some((f) => f.type.startsWith('shelf')) && !state.cartons.some((c) => c.furn?.startsWith('shelf'))) S.addCarton({kind: 'furniture', furn: 'shelf_wall', qty: 1}, L.PAD.x + 1.1, 2.4);
+    if (!S.counters().length && !state.cartons.some((c) => c.furn === 'counter')) S.addCarton({kind: 'furniture', furn: 'counter', qty: 1}, L.PAD.x + 1.1, 2.9);
     S.stat('relief');
     bus.emit('toast', {text: 'The Harbor Guild sent two cartons to get you going again', tone: 'good'});
   };
@@ -135,11 +136,14 @@ export function installEconomy(S) {
     topRank: TOP_RANK,
     unlocksAt,
     billsInfo: () => ({owed: owed(), due: state.bills.due, levy: LEVY, moduleRent: S.moduleRent(), rent: S.rentToday(), power: S.powerToday(), wages: state.crew.reduce((n, e) => n + (e.task === 'rest' ? 0 : S.wageFor(e)), 0), loan: state.loan, loanLimit: Math.max(0, loanLimit() - state.loan), loanFee: LOAN_FEE, loanShare: LOAN_SHARE}),
-    payBills() {
-      const total = owed();
+    // One bill by name, or all of them.
+    payBills(which = null) {
+      if (which !== null && !['rent', 'power', 'wages'].includes(which)) return no('There is no such bill');
+      const total = which ? state.bills[which] : owed();
       if (!total) return no('Nothing to pay');
       if (!S.spend(total, 'bills')) return no(`You owe ${fmt(total)} and have ${fmt(state.money)}`);
-      settle();
+      if (which) state.bills[which] = 0;
+      if (!which || !owed()) settle();
       return yes({paid: total});
     },
     // One fee up front and no interest: the balance can only shrink.

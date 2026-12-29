@@ -46,7 +46,7 @@ test('days, bills, loan and rescue', () => {
 
 test('crew: hiring, jobs, reasons, training', () => {
   const g = boot({cards: real}), {sim, state} = g, who = CREW[0].id, me = () => sim.runtime.crew[0];
-  bad(sim.hire('nope')); bad(sim.hire(who), /rank/); state.level = 30; state.money = 0; bad(sim.hire(who), /costs/); rich(g); good(sim.hire(who)); bad(sim.hire(who), /already/); bad(sim.assign('nope', 'stock')); bad(sim.assign(who, 'nap')); bad(sim.fire('nope')); bad(sim.train('nope'));
+  bad(sim.hire('nope')); bad(sim.hire(who), /level/); state.level = 30; state.money = 0; bad(sim.hire(who), /costs/); rich(g); good(sim.hire(who)); bad(sim.hire(who), /already/); bad(sim.assign('nope', 'stock')); bad(sim.assign(who, 'nap')); bad(sim.fire('nope')); bad(sim.train('nope'));
   const check = ledger(g), idle = {};
   for (const t of ['stock', 'cards', 'clean', 'checkout', 'rest', 'auto']) { good(sim.assign(who, t)); run(g, 6); idle[t] = me().idle; }
   assert.match(idle.stock, /label/); assert.match(idle.cards, /rules/); assert.match(idle.clean, /spotless/); assert.match(idle.checkout, /line/); assert.match(idle.rest, /off/i); assert.ok(idle.auto);
@@ -74,7 +74,7 @@ test('crew run a whole day at the counter', () => {
 
 test('events, table fees, tournaments and duels', () => {
   const g = boot({cards: real}), {sim, state} = g;
-  bad(sim.setEvent('nope')); bad(sim.setEvent('cup'), /rank/); rich(g); bad(sim.setEvent('cup'), /seats/); for (const [x, z] of [[-0.6, -8.4], [0.6, -10.4]]) good(sim.place(kit(g, 'play_small'), x, z, 0));
+  bad(sim.setEvent('nope')); bad(sim.setEvent('cup'), /level/); rich(g); bad(sim.setEvent('cup'), /seats/); for (const [x, z] of [[-0.6, -8.4], [0.6, -10.4]]) good(sim.place(kit(g, 'play_small'), x, z, 0));
   bad(sim.enterTournament(), /no tournament/); const m = state.money; good(sim.setEvent('cup')); const spent = m - state.money; assert.ok(spent > 0); good(sim.setEvent('open')); assert.equal(state.money, m, 'changing the plan refunds it'); assert.equal(state.fee, 300); good(sim.setEvent('cup')); assert.equal(state.fee, 600);
   bad(sim.tableFee(-1)); bad(sim.tableFee(1.5)); bad(sim.tableFee(1e7)); good(sim.tableFee(500)); assert.ok(sim.tableFee().usual > 0); bad(sim.enterTournament(), /open/); bad(sim.canDuel('tournament'));
   good(sim.setOpen(true)); assert.equal(g.events['event:start'], 1); bad(sim.setEvent('learn')); good(sim.enterTournament()); bad(sim.enterTournament(), /already/);
@@ -130,7 +130,7 @@ test('contracts, goals, ships and relocation', () => {
   late = g.events['contract:late'] || 0; assert.ok(done > 3 && late > 0, `${done} filled, ${late} late`);
   bad(sim.claimGoal('nope')); bad(sim.claimGoal('g_rank30'), /Not/); const gl = sim.goals().find((x) => x.done && !x.claimed && x.reward.money), m = state.money; good(sim.claimGoal(gl.id)); assert.equal(state.money, m + gl.reward.money); bad(sim.claimGoal(gl.id), /Already/);
   assert.ok(sim.goals().every((x) => x.progress >= 0 && x.progress <= x.target && x.title));
-  state.level = 5; bad(sim.relocate(), /rank/); state.level = 28; state.loan = 5; bad(sim.relocate(), /loan/); state.loan = 0; good(sim.hire('pim')); if (sim.billsInfo().owed) good(sim.payBills());
+  state.level = 5; bad(sim.relocate(), /level/); state.level = 28; state.loan = 5; bad(sim.relocate(), /loan/); state.loan = 0; good(sim.hire('pim')); if (sim.billsInfo().owed) good(sim.payBills());
   state.cards['dawn-01-5'] = 2; state.seen['dawn-01-5'] = 1; good(sim.showCard(state.furniture.find((f) => f.type === 'case_table').uid, 0, {key: 'dawn-01-5'}, 5000)); const cards = census(g).cards, day = state.day, seen = Object.keys(state.seen).length;
   good(sim.relocate()); assert.equal(census(g).cards, cards, 'every card comes along'); assert.equal(state.level, 1); assert.equal(state.moves, 1); assert.equal(state.crew.length, 1); assert.equal(state.day, day + 1); assert.equal(Object.keys(state.seen).length, seen); sound(g);
   createPlayer(g).day(); sound(g); const h = reload(g); createPlayer(h).day(); sound(h);
@@ -153,4 +153,19 @@ test('every counter and play table has a runtime entry, however it got there', (
   g.S.nav.rebuild(); state.furniture.push(g.S.normalise({uid: 90001, type: 'play_small', x: 0, z: -9, rot: 0}), g.S.normalise({uid: 90002, type: 'counter', x: 0, z: -11, rot: 0}));
   good(sim.setOpen(true)); for (let i = 0; i < 8; i++) { const p = g.S.spawn(); p.wantPlay = true; } run(g, 120);
   assert.equal(sim.runtime.tables[90001].seats.length, 2); assert.ok(sim.runtime.counters[90002]); sound(g);
+});
+
+test('bills one at a time', () => {
+  const g = boot(), {sim, state} = g; state.bills = {rent: 3000, power: 500, wages: 700, due: state.day + 2}; state.money = 3600;
+  bad(sim.payBills('tax')); good(sim.payBills('power')); assert.equal(state.money, 3100); bad(sim.payBills('power'), /Nothing/); assert.equal(state.bills.due, state.day + 2);
+  good(sim.payBills('rent')); bad(sim.payBills('wages')); state.money = 700; good(sim.payBills('wages')); assert.equal(state.money, 0); assert.equal(sim.billsInfo().owed, 0); bad(sim.payBills(), /Nothing/);
+});
+
+test('visitors leave reviews that fit their visit', () => {
+  const g = boot({seed: 11}), {state} = g, me = createPlayer(g); for (let d = 0; d < 3; d++) me.day();
+  const l = state.reviews; assert.ok(l.length > 8 && l.length <= 40, `${l.length} reviews`);
+  assert.ok(l.every((r) => r.name && r.text && Number.isInteger(r.stars) && r.stars >= 1 && r.stars <= 5 && r.day <= state.day)); assert.equal(new Set(l.map((r) => r.id)).size, l.length);
+  assert.ok(l.every((r, i) => !i || r.day < l[i - 1].day || r.day === l[i - 1].day && r.minute <= l[i - 1].minute), 'newest first');
+  assert.ok(new Set(l.map((r) => r.text)).size > l.length / 3, 'they do not all say the same');
+  assert.equal(reload(g).state.reviews.length, l.length);
 });

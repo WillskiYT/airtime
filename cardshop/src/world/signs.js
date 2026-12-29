@@ -1,11 +1,12 @@
 // Printed and painted things on the station: signs, notices and posters. One sheet, drawn at start-up.
 import {fitText} from './art.js';
 
-const W = 2048, H = 1024, TEXT = '"Red Hat Text",system-ui,sans-serif';
+export const SHEET = [2048, 1280];
+const [W, H] = SHEET, TEXT = '"Red Hat Text",system-ui,sans-serif';
 const G = (x, y, w, h) => [x / W, 1 - (y + h) / H, (x + w) / W, 1 - y / H];
 export const SIGN = {
   name: G(0, 0, 1536, 240), pad: G(0, 250, 760, 130), crew: G(770, 250, 380, 90), deck: G(1160, 250, 560, 90), exit: G(770, 350, 380, 80), let: G(0, 390, 380, 280),
-  ad0: G(1540, 0, 250, 380), ad1: G(1796, 0, 250, 380), hours: G(400, 440, 200, 280), idle: G(620, 440, 500, 310), papers: G(1140, 390, 650, 450), grade: G(0, 680, 380, 150), wet: G(400, 730, 200, 100),
+  ad0: G(1540, 0, 250, 380), ad1: G(1796, 0, 250, 380), hours: G(400, 440, 200, 280), idle: G(620, 440, 500, 310), papers: G(1140, 390, 650, 450), grade: G(0, 680, 380, 150), enter: G(0, 1030, 260, 246),
   b: G(1800, 390, 240, 240), letB: G(1800, 640, 240, 200), entry: G(940, 836, 190, 184),
   open: G(0, 840, 460, 170), closed: G(470, 840, 460, 170), ...Object.fromEntries([0, 1, 2, 3, 4].map((i) => [`bay${i}`, G(1140 + i * 130, 850, 120, 120)])),
 };
@@ -39,7 +40,7 @@ export function paintSigns(cv, state, cards) {
     sheet(48, 306, 176, 112, 0.02, '#f1eee6', (a) => { text('Lost: one lucky die', a / 2, 34, a * 0.84, 18, '#1b1c1e'); lines(a, 56, 3); });
   });
   at('grade', (w, h) => { fill('#141517', w, h); g.fillStyle = '#e8a33d'; g.fillRect(0, h - 8, w, 8); text('Card grading', w / 2, h * 0.36, w * 0.86, 44, '#f4f2ec'); text('Drop sealed envelopes here', w / 2, h * 0.7, w * 0.86, 22, '#b9b6ae', {weight: 400}); });
-  at('wet', (w, h) => fill('#1b1c1e', w, h));
+  at('enter', (w, h) => { fill('#e9e6de', w, h); g.fillStyle = '#1f5a3c'; g.fillRect(10, 10, w - 20, h - 20); text('Welcome', w / 2, h * 0.36, w * 0.76, h * 0.22, '#ffffff'); g.fillStyle = '#bfe0c9'; g.fillRect(w * 0.2, h * 0.53, w * 0.6, 3); text('Come on through', w / 2, h * 0.7, w * 0.74, h * 0.13, '#e2f2e6'); });
   const neon = (key, t, c, on) => at(key, (w, h) => { fill('#0a0b0c', w, h); g.strokeStyle = c; g.lineWidth = 6; for (const b of on ? [28, 10] : [0]) { g.shadowColor = c; g.shadowBlur = b; g.beginPath(); g.roundRect(20, 20, w - 40, h - 40, 26); g.stroke(); fitText(g, t, w / 2, h * 0.53, w * 0.74, h * 0.5, {color: on ? '#fff4ea' : c, font: TEXT}); } });
   neon('open', 'Open', '#ff6a3d', true); neon('closed', 'Closed', '#7d8790', false);
   for (const [k, id] of [['ad0', 'pack_dawn'], ['ad1', 'pack_rings']]) at(k, (w, h) => {
@@ -48,5 +49,5 @@ export function paintSigns(cv, state, cards) {
     g.fillStyle = 'rgba(8,9,10,.82)'; g.fillRect(0, h * 0.78, w, h * 0.22); text(k === 'ad0' ? 'Boosters in stock, unit 3' : 'Table play every night', w / 2, h * 0.89, w * 0.84, 26, '#f4f2ec', {lines: 2});
   });
   for (let i = 0; i < 5; i++) at(`bay${i}`, (w, h) => { fill('#17181a', w, h); text(String(i + 1), w / 2, h * 0.54, w * 0.8, 84, '#e9e6de'); });
-  g.fillStyle = '#ffffff'; g.fillRect(1900, 960, 148, 64);                    // the plain spot untextured faces sample
+  g.fillStyle = '#ffffff'; g.fillRect(1900, H - 80, 148, 80);                    // the plain spot untextured faces sample
 }

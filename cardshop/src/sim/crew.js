@@ -44,7 +44,7 @@ export function installCrew(S) {
     if (c?.operator === p.id) c.operator = null;
     p.till = null; p.job = null; p.do = 'idle'; p.wait = 0;
   };
-  const floor = (c, p) => { const at = nav.nearest(p.x, p.z, 4) || {x: L.PAD.x, z: L.PAD.z}; delete c.by; Object.assign(c, {where: 'floor', rack: null, x: at.x, z: at.z}); bus.emit('carton:change', {uid: c.uid}); };
+  const floor = (c, p) => { const at = nav.nearest(p.x, p.z, 4) || {x: L.PAD.x, z: L.PAD.z}; delete c.by; Object.assign(c, {where: 'floor', rack: null, x: at.x, z: at.z}); S.perch(c); bus.emit('carton:change', {uid: c.uid}); };
   S.crewLostCounter = (id) => { const p = person(id); if (!p) return; const c = run.counters[p.till]; if (c?.operator === id) c.operator = null; p.till = null; p.job = null; setIdle(p, 'Someone else is on the counter'); p.wait = 2; };
 
   // Finding work: each finder starts a job and returns null, or returns the reason there is none ------
@@ -363,7 +363,7 @@ export function installCrew(S) {
       const d = CREW_BY_ID[id];
       if (!d) return no('No such person');
       if (entry(id)) return no(`${d.name} already works here`);
-      if (state.level < d.level) return no(`${d.name} will apply at rank ${d.level}`);
+      if (state.level < d.level) return no(`${d.name} will apply at level ${d.level}`);
       if (state.crew.length >= MAX_CREW) return no(`You can employ ${MAX_CREW} people at most`);
       if (!S.spend(d.hire, 'crew')) return no(`Hiring costs ${fmt(d.hire)}`);
       const e = {id, task: 'auto', skills: {...d.skills}, xp: {}, hiredDay: state.day, trainedDay: 0, worked: false};

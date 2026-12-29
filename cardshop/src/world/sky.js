@@ -1,8 +1,9 @@
 // Everything outside the glass. The shop sits on the rim of a gravity ring, so the sky slowly rolls past the window:
 // stars and a ringed gas giant with moons. Our own ring arches overhead, seen through the concourse roof. It turns with us,
-// so it stands still in the view while space spins behind it. All of it is generated here. The spin is slower than real
+// so it stands still in the view while space spins behind it. The stars are real, everything else is generated here. The spin is slower than real
 // physics would need, and a setting slows it further for anyone it makes dizzy.
 import * as THREE from 'three';
+import {loaded} from './assets.js';
 
 const ROLL = Math.PI * 2 / 100, CALM = Math.PI * 2 / 420;                   // one turn of our ring, normal and slow, per second
 const SPIN = Math.PI * 2 / 240;                                             // planet: one day in four minutes
@@ -34,22 +35,46 @@ export function createSky(scene, detail = 2200) {
   const axis = new THREE.Vector3(0, Math.sin(0.085), Math.cos(0.085)).normalize();        // what the sky turns around: out of the window, a little up
   const sunLocal = new THREE.Vector3(0.80, 0.42, -0.62).normalize(), uSun = {value: sunLocal.clone()}, uTime = {value: 0};
 
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(330, 24, 16), new THREE.ShaderMaterial({side: THREE.BackSide, depthWrite: false,
-    vertexShader: 'varying vec3 d; void main() { d = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `varying vec3 d; ${NOISE}
-void main() { float band = pow(max(0.0, 1.0 - abs(dot(normalize(d), normalize(vec3(0.35, 0.8, -0.3))))), 6.0), n = noise(d * 6.0) * 0.6 + noise(d * 14.0) * 0.3 + noise(d * 31.0) * 0.1, a = 1.0;
-vec3 c = vec3(0.0012, 0.0017, 0.0032) + vec3(0.030, 0.026, 0.030) * band * smoothstep(0.25, 0.8, n); ${END} }`}));
+  // The real sky, from NASA's Deep Star Maps: the glow of the Milky Way as a picture, and its brightest stars as points on
+  // top, so they stay sharp. The dome is turned so the centre of the galaxy stands beside the planet in the window.
+  // Without the files there is a plain dark sky with made-up stars.
+  const {map, stars: raw} = loaded.sky || {}, sky = new THREE.Group(); sky.name = 'real sky';
+  const at = (ra, dec) => new THREE.Vector3(Math.cos(dec) * Math.cos(ra), Math.sin(dec), -Math.cos(dec) * Math.sin(ra));
+  const core = at(4.650, -0.505), pole = at(3.366, 0.473);                               // centre and north pole of our galaxy
+  const basis = (x, y) => new THREE.Matrix4().makeBasis(x, y, new THREE.Vector3().crossVectors(x, y));
+  sky.quaternion.setFromRotationMatrix(basis(new THREE.Vector3(0.42, 0.10, 0.90).normalize(), new THREE.Vector3(-0.30, 0.92, 0.0378).normalize()).multiply(basis(core, pole).transpose()));
+  let tex = null;
+  if (map) { tex = new THREE.Texture(map); tex.colorSpace = THREE.SRGBColorSpace; tex.flipY = false; tex.generateMipmaps = false; tex.minFilter = THREE.LinearFilter; tex.wrapS = THREE.RepeatWrapping; tex.needsUpdate = true; }
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(330, 24, 16), new THREE.ShaderMaterial({side: THREE.BackSide, depthWrite: false, uniforms: {uMap: {value: tex}},
+    vertexShader: 'varying vec3 d; void main() { d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `varying vec3 d; uniform sampler2D uMap;
+void main() { vec3 q = normalize(d), c = vec3(0.0012, 0.0017, 0.0032); float a = 1.0;
+${map ? 'c = texture2D(uMap, vec2(0.5 + atan(q.z, q.x) / 6.2831853, 0.5 - asin(clamp(q.y, -1.0, 1.0)) / 3.1415927)).rgb; c = c * mix(0.10, 0.85, smoothstep(0.02, 0.55, c.g));' : ''} ${END} }`}));
   dome.renderOrder = -10; dome.name = 'sky';
 
-  const pos = new Float32Array(detail * 3), col = new Float32Array(detail * 3), tints = ['#ffffff', '#ffe9d2', '#d3e4ff', '#ffffff'].map((c) => new THREE.Color(c));
-  let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
-  for (let i = 0; i < detail; i++) {
-    const u = rnd() * 2 - 1, a = rnd() * Math.PI * 2, q = Math.sqrt(1 - u * u), k = 0.05 + rnd() ** 7 * 1.1, t = tints[Math.floor(rnd() * 4)];
-    pos.set([Math.cos(a) * q * 300, u * 300, Math.sin(a) * q * 300], i * 3); col.set([t.r * k, t.g * k, t.b * k], i * 3);
+  const total = raw ? raw.byteLength / 10 : detail, pos = new Float32Array(total * 3), col = new Float32Array(total * 3), size = new Float32Array(total), tints = ['#ffffff', '#ffe9d2', '#d3e4ff', '#ffffff'].map((c) => new THREE.Color(c));
+  if (raw) {
+    const v = new DataView(raw);
+    for (let i = 0; i < total; i++) {
+      const o = i * 10, mag = v.getUint16(o + 6, true) / 4000, c = v.getUint16(o + 8, true), k = 0.10 * Math.exp(mag * 0.62);
+      for (let j = 0; j < 3; j++) pos[i * 3 + j] = v.getInt16(o + j * 2, true) / 32767 * 300;
+      col.set([(c >> 11) / 31 * k, (c >> 5 & 63) / 63 * k, (c & 31) / 31 * k], i * 3); size[i] = 1.5 + Math.max(0, mag - 1) * 0.85;
+    }
+  } else {
+    let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < total; i++) {
+      const u = rnd() * 2 - 1, a = rnd() * Math.PI * 2, q = Math.sqrt(1 - u * u), k = 0.05 + rnd() ** 7 * 1.1, t = tints[Math.floor(rnd() * 4)];
+      pos.set([Math.cos(a) * q * 300, u * 300, Math.sin(a) * q * 300], i * 3); col.set([t.r * k, t.g * k, t.b * k], i * 3); size[i] = 1.6;
+    }
   }
-  const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); sg.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  const stars = new THREE.Points(sg, new THREE.PointsMaterial({size: 1.6, sizeAttenuation: false, vertexColors: true, depthWrite: false, toneMapped: false}));
-  stars.renderOrder = -9; stars.name = 'stars';
+  const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); sg.setAttribute('color', new THREE.BufferAttribute(col, 3)); sg.setAttribute('size', new THREE.BufferAttribute(size, 1));
+  // Sizes are for a picture 1080 lines high. A star smaller than a pixel would blink as it moves, so it is drawn dimmer instead.
+  const uScale = {value: 1}, buffer = new THREE.Vector2();
+  const stars = new THREE.Points(sg, new THREE.ShaderMaterial({uniforms: {uScale}, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: 'attribute vec3 color; attribute float size; uniform float uScale; varying vec3 k; void main() { float s = size * uScale; gl_PointSize = max(1.6, s); k = color * min(1.0, s / 1.6); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `varying vec3 k; void main() { float r = length(gl_PointCoord - 0.5) * 2.0, a = 1.0; vec3 c = k * smoothstep(1.0, 0.25, r); ${END} }`}));
+  stars.renderOrder = -9; stars.name = 'stars'; stars.onBeforeRender = (r) => { uScale.value = r.getDrawingBufferSize(buffer).y / 1080; };
+  sky.add(dome, stars);
 
   // Planet, rings and moons share one tilted frame. Light and shadow are worked out there, in planet radii.
   const world = new THREE.Group(), R = 33; world.name = 'planet';
@@ -130,7 +155,7 @@ void main() {
   const beacon = new THREE.PointsMaterial({color: '#ff5a3c', size: 3, sizeAttenuation: false, transparent: true, depthWrite: false}); ring.add(new THREE.Points(lg, beacon));
   ring.position.set(0, hubY, z);
 
-  roll.add(dome, stars, world); g.add(roll); scene.add(g, ring);
+  roll.add(sky, world); g.add(roll); scene.add(g, ring);
   const inv = new THREE.Matrix4(), mm = new THREE.Matrix4();
   let t = 0, angle = 0;
   const api = {
@@ -143,7 +168,7 @@ void main() {
       uSun.value.copy(sunLocal).applyQuaternion(roll.quaternion);
       g.updateMatrixWorld(true); inv.copy(world.matrixWorld).invert(); uLit.value.copy(uSun.value).transformDirection(inv); uEye.value.copy(camera.position).applyMatrix4(inv);
     },
-    setStars(k) { sg.setDrawRange(0, Math.round(detail * k)); },
+    setStars(k) { sg.setDrawRange(0, Math.round(total * k)); },
   };
   return api;
 }

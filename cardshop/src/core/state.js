@@ -21,6 +21,7 @@ export function newGame({shopName = 'Holo Harbor', seed = (Date.now() ^ (uidCoun
     pity: 0, gradeSeq: {},                                     // packs since the last big hit; copies of each key graded so far
     crew: [], event: null, style: {wall: 'cream', floor: 'dockplate', trim: 'tangerine'}, stylesOwned: ['cream', 'dockplate', 'tangerine'],
     bills: {rent: 0, power: 0, wages: 0, due: 0}, loan: 0,
+    reviews: [],                                               // newest first: {id, name, day, minute, stars, text}
     today: null, history: [],                                  // day reports, newest last, max 60
     duel: {deck: [], wins: 0, losses: 0, rank: 0},
     dust: [],                                                  // [{id, x, z, amount}]

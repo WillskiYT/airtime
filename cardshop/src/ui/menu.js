@@ -25,11 +25,11 @@ export function settingsView(s, change) {
       flip('autoNext', 'Keep ripping', 'Opens the next pack by itself. Any key stops it'),
       h('div.set', {key: 'q'}, h('span', null, h('b', null, 'Picture quality'), h('small', null, 'Lower it if the shop feels slow')), seg([['auto', 'Auto'], ['low', 'Low'], ['medium', 'Mid'], ['high', 'High']], s.quality, (v) => change('quality', v), 'Picture quality'))));
 }
-export const slotText = (i) => `Day ${i.day}, rank ${i.level}, ${fmtShort(i.money)}`;
+export const slotText = (i) => `Day ${i.day}, level ${i.level}, ${fmtShort(i.money)}`;
 export const when = (t) => { if (!t) return ''; const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? `${plural(m, 'minute')} ago` : m < 1440 ? `${plural(Math.round(m / 60), 'hour')} ago` : `${plural(Math.round(m / 1440), 'day')} ago`; };
 
 const KEYS = [['Move', 'W', 'A', 'S', 'D'], ['Sprint, hold', 'Shift'], ['Jump', 'Space'], ['Crouch, hold', 'Ctrl', 'C'],
-  ['Pick up, place, stock, use. Hold to keep stocking', 'LMB'], ['Take from a shelf, open a box. Hold for up to 8 packs', 'RMB'], ['Open or close the box you hold', 'R'], ['Put the box down', 'Q'], ['Throw the box', 'F'], ['Rip a pack', 'E'],
+  ['Pick up, place, stock, use. Hold to keep stocking', 'LMB'], ['Take from a shelf, open a box. Hold for up to 8 packs', 'RMB'], ['Open or close the box you hold', 'R'], ['Put the box down', 'Q'], ['Throw the box. Hold for a harder throw', 'F'], ['Rip a pack', 'E'],
   ['Move furniture you look at', 'Q'], ['Turn it while moving', 'R'], ['Box it up, and again to sell it', 'C'], ['Nudge a price on the shelf', 'Wheel'], ['Dust vac', 'V'],
   ['Phone', 'Tab'], ['Its first nine apps', '1', '9'], ['Card album', 'R'], ['Album: one page', 'A', 'D'], ['Album: ten pages', 'Q', 'E'],
   ['Counter: next step, complete the sale', 'Space'], ['Counter: take change back', 'RMB'], ['Finish the day', 'Enter'], ['Menu', 'Esc'], ['Full screen', 'Alt', 'Enter']];
@@ -64,7 +64,7 @@ export function createMenu(env) {
 
   const go = (v) => () => { view = v; copied = ''; sure = null; env.friends.reset(); if (v === 'export') code = exportSave(state); env.redraw(); layer.querySelector('.hh-body')?.scrollTo?.(0, 0); };
   const VIEWS = {
-    main: () => h('div.stack.tight.menu', {key: 'main'}, h('p.mut', null, `Day ${state.day}, rank ${state.level}. ${actions.coop.net?.live ? 'The shop carries on while others are here.' : 'The shop is paused.'}`),
+    main: () => h('div.stack.tight.menu', {key: 'main'}, h('p.mut', null, `Day ${state.day}, level ${state.level}. ${actions.coop.net?.live ? 'The shop carries on while others are here.' : 'The shop is paused.'}`),
       btn('Back to the shop', () => env.shut('menu'), {cls: 'go', focus: true}), btn(remote ? 'Who is here' : 'Play with friends', go('friends'), {ic: 'people'}), !remote && btn('Save', go('save'), {ic: 'save'}), btn('Settings', go('settings'), {ic: 'gear'}), btn('Controls', go('keys'), {ic: 'info'}), btn(isFull() ? 'Leave full screen' : 'Full screen', async () => { if (!await toggleFull()) env.toast('This browser did not allow full screen here', 'warn'); env.redraw(); }, {ic: 'tap'}), !remote && btn('Copy your save', go('export'), {ic: 'copy'}),
       !remote && btn(env.tutorial.running() ? 'Turn the guide off' : 'Start the guide again', () => { if (env.tutorial.running()) env.tutorial.stop(); else env.tutorial.restart(); env.redraw(); }, {ic: 'goals'}),
       sure === 'quit' ? h('div.box.stack.tight', {key: 'q'}, h('span', null, remote ? 'You go back to the title screen. Your cards are kept here for next time.' : actions.coop.net?.live ? 'Your shop is saved first. Everyone else is sent home.' : 'Your shop is saved first, then you return to the title screen.'), h('div.row', null, btn(remote ? 'Leave' : 'Save and leave', () => actions.quit(), {cls: 'go small'}), btn('Stay', go('main'), {cls: 'small'})))

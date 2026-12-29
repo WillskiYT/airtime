@@ -21,7 +21,7 @@ function box(o, d, x0, x1, y0, y1, z0, z1) {
 }
 
 export function createPicker({state, sim, contents, crowd, station, hand, till: live = () => ({dish: [], lift: 0, open: 0})}) {
-  const o = new THREE.Vector3(), d = new THREE.Vector3(), lo = new THREE.Vector3(), ld = new THREE.Vector3(), so = new THREE.Vector3(), sd = new THREE.Vector3();
+  const o = new THREE.Vector3(), d = new THREE.Vector3(), lo = new THREE.Vector3(), ld = new THREE.Vector3(), so = new THREE.Vector3(), sd = new THREE.Vector3(), back_ = new THREE.Matrix4();
   let walls = null, best = null, back = null;
   const take = (t, kind, uid, slot) => { if (t >= 0 && (!best || t < best.distance)) best = {kind, uid, slot, point: null, distance: t}; };
 
@@ -55,7 +55,7 @@ export function createPicker({state, sim, contents, crowd, station, hand, till: 
       if (pay) got(box(lo, ld, B.x - B.r, B.x + B.r, B.y - 0.14, B.y + 0.12, B.z - 0.1, B.z + 0.12), 'hand');
       if (part) { take(near, 'counterPart', f.uid, null); if (best?.kind === 'counterPart' && best.uid === f.uid && best.distance === near) best.part = part; }
     }
-    if (till) till.rows.forEach((r, i) => { if (!r.it.scanned && r.k < 0.2) offer(box(lo, ld, r.at.x - r.a.w / 2 - 0.02, r.at.x + r.a.w / 2 + 0.02, r.at.y - 0.02, r.at.y + r.a.h + 0.03, r.at.z - r.a.d / 2 - 0.02, r.at.z + r.a.d / 2 + 0.02), 'checkoutItem', i); });
+    if (till) till.rows.forEach((r, i) => { if (r.it.scanned || !r.hs) return; back_.copy(r.m).invert(); so.copy(lo).applyMatrix4(back_); sd.copy(ld).transformDirection(back_); const [x, y, z] = r.size.map((v) => v / 2 + 0.012); offer(box(so, sd, -x, x, -y, y, -z, z), 'checkoutItem', i); });
     if (hit >= 0) return take(hit, kind, f.uid, slot);
     take(f.type === 'counter' ? box(lo, ld, -w / 2, w / 2, 0, h, -dep / 2, dep / 2) : enter, 'furniture', f.uid, null);
   }
@@ -86,12 +86,14 @@ export function createPicker({state, sim, contents, crowd, station, hand, till: 
       }
       for (const c of state.cartons) {
         if (c.where !== 'floor' || Math.hypot(c.x - o.x, c.z - o.z) > max + 0.4) continue;
-        const odd = c.rot % 2, hw = (odd ? CARTON[2] : CARTON[0]) / 2 + 0.01, hd = (odd ? CARTON[0] : CARTON[2]) / 2 + 0.01, y = contents.levelOf(c.uid) * CARTON[1];
-        take(box(o, d, c.x - hw, c.x + hw, y, y + CARTON[1], c.z - hd, c.z + hd), 'carton', c.uid, null);
+        const m = contents.boxAt(c.uid);
+        if (!m) continue;
+        back_.copy(m).invert(); lo.copy(o).applyMatrix4(back_); ld.copy(d).transformDirection(back_);
+        take(box(lo, ld, -CARTON[0] / 2 - 0.01, CARTON[0] / 2 + 0.01, 0, CARTON[1], -CARTON[2] / 2 - 0.01, CARTON[2] / 2 + 0.01), 'carton', c.uid, null);
       }
       const s = station.signAt;
       take(box(o, d, s.x - s.w / 2 - 0.04, s.x + s.w / 2 + 0.04, s.y - s.h / 2 - 0.05, s.y + s.h / 2 + 0.05, -s.z - 0.05, s.z + 0.05), 'openSign', null, null);
-      if (!L.hasLot(state) && !L.lotTaken(state)) take(box(o, d, L.LOT.front.x - 0.62, L.LOT.x1 - 0.2, 0, 2.45, -0.1, 0.1), 'lease', null, null);
+      if (!L.hasLot(state) && !L.lotTaken(state)) take(box(o, d, L.LOT.x0 + 0.7, L.LOT.x1 - 0.7, 0, 2.45, -0.1, 0.1), 'lease', null, null);
       for (const q of L.FIXTURES) { const s = Math.cos(q.heading) > 0 ? 1 : -1; if (d.z * s < 0) { best = best || null; const t = box(o, d, q.x - q.w / 2, q.x + q.w / 2, q.y - q.h / 2, q.y + q.h / 2, Math.min(q.z, q.z - s * 0.12), Math.max(q.z, q.z - s * 0.12)); if (t >= 0 && (!best || t < best.distance)) best = {kind: 'fixture', id: q.id, uid: null, slot: null, point: null, distance: t}; } }
       for (const b of (walls ||= L.wallBoxes(state))) take(box(o, d, b.x0, b.x1, 0, L.WALL_H, b.z0, b.z1), 'wall', null, null);
       if (d.y < -EPS) {

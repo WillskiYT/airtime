@@ -23,6 +23,8 @@ const face = (family, weight, file) =>
     fs.readFileSync(`node_modules/@fontsource/${file}`).toString('base64')}) format("woff2")}`;
 const fonts = [
   face('Unbounded', 700, 'unbounded/files/unbounded-latin-700-normal.woff2'),
+  face('Fredoka', 500, 'fredoka/files/fredoka-latin-500-normal.woff2'),
+  face('Fredoka', 600, 'fredoka/files/fredoka-latin-600-normal.woff2'),
   face('Red Hat Text', 400, 'red-hat-text/files/red-hat-text-latin-400-normal.woff2'),
   face('Red Hat Text', 600, 'red-hat-text/files/red-hat-text-latin-600-normal.woff2'),
 ].join('\n');

@@ -1,6 +1,6 @@
-// Two real browsers in one shop, joined by an invite link. Usage: node test/e2e/coop.cjs OUTDIR [work|rest|kick]   the parts can run side by side
+// Two real browsers in one shop, joined by an invite link. Usage: node test/e2e/coop.cjs OUTDIR [work|rest|kick|relay]   the parts can run side by side
 // The introduction service runs on this computer, so no outside network is needed. PICS=0 skips the screenshots.
-const {chromium} = require('playwright'), path = require('path'), http = require('http'), fs = require('fs'), {PeerServer} = require('peer');
+const {chromium} = require('playwright'), path = require('path'), http = require('http'), fs = require('fs'), {PeerServer} = require('peer'), {createBroker} = require('../broker.cjs');
 const out = process.argv[2], part = process.argv[3] || 'all', base = path.resolve(__dirname, '../..'), SIGNAL = 9400 + process.pid % 500;
 const TYPES = {'.html': 'text/html', '.json': 'application/json', '.webp': 'image/webp', '.bin': 'application/octet-stream'};
 const server = http.createServer((q, r) => {
@@ -12,7 +12,8 @@ const nap = (ms) => new Promise((r) => setTimeout(r, ms));
 (async () => {
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   await new Promise((r) => PeerServer({port: SIGNAL, host: '127.0.0.1', path: '/'}, r));
-  const url = `http://127.0.0.1:${server.address().port}/?dev&signal=${SIGNAL}`, b = await chromium.launch(), errs = [];
+  // The relay part has a broker too, and a friend whose browser never finds a direct way.
+  const relay = part === 'relay' ? await createBroker() : null, url = `http://127.0.0.1:${server.address().port}/?dev&signal=${SIGNAL}${relay ? `&relay=${relay.port}` : ''}`, b = await chromium.launch(), errs = [];
   const ok = (name, v, extra = '') => { console.log(v ? 'ok  ' : 'FAIL', name, extra); if (!v) process.exitCode = 1; };
   async function person(who) {
     const p = await (await b.newContext({viewport: {width: 1280, height: 720}})).newPage();
@@ -27,6 +28,7 @@ const nap = (ms) => new Promise((r) => setTimeout(r, ms));
   }
   try {
     const host = await person('host'), friend = await person('friend');
+    if (relay) await friend.addInitScript(() => { const Real = RTCPeerConnection; window.RTCPeerConnection = class extends Real { constructor(c) { super({...c, iceTransportPolicy: 'relay'}); } }; });
     await Promise.all([host.goto(url), friend.goto('about:blank')]); await nap(1000);
     await host.locator('button:has-text("new shop")').first().click(); await host.keyboard.press('Enter'); await host.ready(); await nap(800);
     await host.evaluate(() => harbor.ui.openMenu());
@@ -36,10 +38,21 @@ const nap = (ms) => new Promise((r) => setTimeout(r, ms));
     ok('the host gets a link', await host.until(() => /#join=[a-z0-9]{12}$/.test(document.querySelector('input.link')?.value)));
     const code = (await host.locator('input.link').inputValue()).split('#')[1];
     await friend.goto(`${url}#${code}`); await nap(800); await friend.shot('join');
-    await friend.getByLabel('Your name').fill('Sam'); await friend.locator('button:has-text("Join the shop")').click(); await friend.ready();
+    await friend.getByLabel('Your name').fill('Sam'); await friend.locator('button:has-text("Join the shop")').click(); if (relay) await friend.waitForFunction(() => window.harbor, null, {timeout: 60000}); await friend.ready();
     ok('a friend joins with the link', await host.until(() => harbor.actions.coop.net.friends().some((f) => f.here && f.name === 'Sam')));
+    const [hx, fx] = await Promise.all([host, friend].map((p) => p.evaluate(() => harbor.player.me.x))); ok('they do not stand inside each other', Math.abs(hx - fx) > 0.9, `${hx} ${fx}`);
     await nap(500); if (part !== 'rest') await host.shot('invite-on'); await host.keyboard.press('Escape'); await nap(200); await host.keyboard.press('Escape'); await nap(300);
     await friend.mouse.click(640, 300); await nap(300);
+    if (relay) {
+      ok('it went the long way round', relay.passed() > 3, `${relay.passed()} messages`); ok('the broker saw nothing readable', !/hello|Sam|Captain|money/.test(relay.seen()));
+      // The same link opens in a tab that already shows the game, and still works after the host refreshes.
+      await host.reload(); await host.locator('.slot:has-text("Continue")').click(); await host.ready(); ok('the shop is open again after a refresh, with the same link', await host.until((c) => harbor.actions.coop.link.endsWith(c), code, 15000));
+      await friend.goto(url); await nap(700); await friend.evaluate((c) => { location.hash = c; }, code); ok('the link opens in a tab that already shows the game', await friend.until(() => [...document.querySelectorAll('button')].some((b) => b.textContent.includes('Join the shop'))));
+      await friend.locator('button:has-text("Join the shop")').click(); await friend.ready(); ok('and lets them back in', await host.until(() => harbor.actions.coop.net.friends().some((f) => f.here && f.name === 'Sam')));
+      await friend.evaluate(() => harbor.sim.setOpen(true)); await friend.look(-6, 5, -10, 1.4, 5); ok('the host sees them walk', await host.until(() => harbor.sim.runtime.mates.some((m) => Math.abs(m.x + 6) < 0.3)));
+      await friend.close(); ok('and notices when they leave', await host.until(() => !harbor.actions.coop.net.live, null, 30000));
+      console.log(errs.filter((e) => !/WebSocket|peer/i.test(e)).join('\n') || 'no console errors'); await b.close(); process.exit(process.exitCode || 0);
+    }
     if (part === 'all' || part === 'kick') {
       // Removing someone locks them out and ends the old link, under any name.
       await host.evaluate(() => harbor.ui.openMenu()); await host.locator('button:has-text("Play with friends")').click();
@@ -75,6 +88,10 @@ const nap = (ms) => new Promise((r) => setTimeout(r, ms));
     const slots = (p) => p.evaluate((u) => JSON.stringify(harbor.state.furniture.find((x) => x.uid === u).slots.map((s) => s?.qty || 0)), f.uid), a = await slots(friend), c = await slots(host);
     ok('both see the same stocked shelf', a === c && /[3-9]|\d\d/.test(a), a);
     await friend.shot('friend-stocks');
+    // A friend throws the box they hold: the host works out the flight and both end up with it in the same place.
+    const tossed = await friend.evaluate(() => harbor.player.held()?.uid); await friend.look(-6, 5, -10, 1.4, 5); await friend.keyboard.down('KeyF'); await nap(500); await friend.keyboard.up('KeyF'); await nap(3800);
+    const lies = (p) => p.evaluate((u) => { const c = harbor.state.cartons.find((c) => c.uid === u); return c && [c.where, c.x, c.y, c.z, ...(c.q || [])]; }, tossed), here = await lies(host), there = await lies(friend);
+    ok('a thrown box lands in the same place for both', here?.[0] === 'floor' && here[1] < -7 && JSON.stringify(here) === JSON.stringify(there), JSON.stringify([here, there]));
     await friend.look(f.x + 1.6, f.z + 0.4, f.x + 3.4, 1.2, f.z + 2.2); await friend.shot('friend-sees-host');
 
     }

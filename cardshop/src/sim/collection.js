@@ -199,7 +199,7 @@ export function installCollection(S) {
     gradeSend(keys, serviceId) {
       const s = service(serviceId);
       if (!s) return no('No such grading service');
-      if (state.level < s.level) return no(`${s.name} opens at rank ${s.level}`);
+      if (state.level < s.level) return no(`${s.name} opens at level ${s.level}`);
       if (!Array.isArray(keys) || !keys.length || keys.length > 20) return no('Send 1 to 20 cards at a time');
       if (!keys.every(known)) return no('Unknown card');
       const why = wantAll(keys);

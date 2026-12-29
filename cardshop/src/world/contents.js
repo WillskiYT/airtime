@@ -13,11 +13,10 @@ import {productGeometry, cartonGeometry, TINT} from './products.js';
 import {buildModel, jellyGeometry, priceTagAt, TILL} from './furniture.js';
 import {casts} from './light.js';
 import {cartonPile} from './hand.js';
+import {createGoods} from './goods.js';
 
 const PI = Math.PI, M = () => new THREE.Matrix4(), ONE = [1, 1, 1], [CW, CH] = CARD_SIZE;
-const LIES = new Set(['pack', 'comic', 'binder', 'sleeves', 'game', 'playmat']);     // laid flat on the counter
-// Cartons this close together count as one pile.
-const near = (a, b) => Math.abs(a.x - b.x) < 0.4 && Math.abs(a.z - b.z) < 0.36;
+const LIES = new Set(['comic', 'binder', 'sleeves', 'game', 'playmat']);     // laid flat on the counter
 // Where a card's price tag sits, relative to the card's bottom edge.
 const CARD_TAG = {case_table: {down: 0.034, out: 0.008}, case_glass: {down: 0.026, out: 0.016, s: 0.9}, case_wall: {y: -0.03, z: 0.026, s: 0.95}, case_vault: {y: -0.03, z: 0.108, s: 0.95}};
 
@@ -42,7 +41,7 @@ function tagSheet() {
   };
 }
 
-export function createContents({scene, state, sim, cards, decalTex, productTex, labelTex, glows, moved = () => {}}) {
+export function createContents({scene, state, sim, cards, decalTex, productTex, labelTex, glows, moved = () => {}, knock = () => {}}) {
   const mats = {
     body: surface({map: decalTex, furniture: true}), glass: surface({glass: true, opacity: 0.045, roughness: 0.05}), jelly: surface({bob: true, transparent: true, opacity: 0.58, depthWrite: false}),
     goods: surface({map: productTex, cell: true, inShelf: true}), label: surface({map: labelTex, cell: true, inShelf: true}),
@@ -52,12 +51,12 @@ export function createContents({scene, state, sim, cards, decalTex, productTex, 
   const tags = tagSheet(), tagMat = surface({map: tags.tex, cell: true, inShelf: true});
   const recs = new Map(), models = {}, bodies = {}, glasses = {}, stockGeo = productGeometry(), stock = {}, cardPools = new Map(), cartons = new Map(), tweens = new Set();
   let sphere = null, hidden = null, held = null, dirty = {tags: true, outline: true, cartons: true}, now = 0;
-  const one = new THREE.Matrix4(), two = new THREE.Matrix4(), tre = new THREE.Matrix4(), seated = new THREE.Matrix4(), turned = new THREE.Matrix4();
+  const one = new THREE.Matrix4(), two = new THREE.Matrix4(), tre = new THREE.Matrix4(), seated = new THREE.Matrix4();
 
   const model = (type) => (models[type] ||= buildModel(type));
   const stockPool = (cat) => (stock[cat] ||= new Pool(scene, stockGeo[cat], mats.goods, {cap: 96, name: `stock:${cat}`, sphere}));
   const cartonPool = new Pool(scene, cartonGeometry(CARTON), mats.label, {cap: 48, name: 'cartons', cast: true});
-  const openPool = new Pool(scene, cartonGeometry(CARTON, true), mats.label, {cap: 8, name: 'cartons:open', cast: true}), tosses = new Map();
+  const openPool = new Pool(scene, cartonGeometry(CARTON, true), mats.label, {cap: 8, name: 'cartons:open', cast: true}), whole = new THREE.Vector3(1, 1, 1), two3 = new THREE.Vector3(), turn4 = new THREE.Quaternion();
   const carried = new Stream(scene, cartonPool.source, mats.label, {cap: 8, name: 'carried'});
   const quad = (() => { const g = new Geo(); g.quad(1, 1, {uv: [0, 0, 1, 1], glow: 0.75}); return g.build(); })();
   const tagPool = new Stream(scene, (() => { const g = new Geo(); g.box(1, 1, 0.0015, {mid: true, z: -0.0008, r: 0, m: 'paper', c: '#ffffff', skip: ['back'], tex: {front: [0, 0, 1, 1]}}); return g.build(); })(), tagMat, {cap: 256, name: 'tags', sphere});
@@ -163,57 +162,55 @@ export function createContents({scene, state, sim, cards, decalTex, productTex, 
   // Cartons ---------------------------------------------------------------------------------------------
   const labelCell = (c) => (c.kind === 'stock' && PRODUCT[c.product] ? productCell(c.product) : cellOf(KIT));
   function placeCartons() {
-    const live = new Set(), floor = [];
+    const live = new Set();
     for (const c of state.cartons) {
-      let m = null, level = 0;
+      let m = null;
       if (c.where === 'rack') {
         const rec = recs.get(c.rack?.uid), s = rec?.t.rackSlots[c.rack.slot];
         if (s && hidden !== rec.f.uid) m = M().copy(rec.m).multiply(compose({x: s.x, y: s.y, z: s.z + 0.05, ry: ((c.uid * 7) % 5 - 2) * 0.012}, one));
       } else if (c.where === 'floor') {
-        level = floor.filter((o) => near(o, c)).length;
-        floor.push(c);
-        m = compose({x: c.x, y: level * CARTON[1], z: c.z, ry: c.rot * PI / 2 + ((c.uid * 11) % 7 - 3) * 0.022}, M());
+        const r = cartons.get(c.uid), p = L.cartonPose(c);
+        m = r?.to ? r.m : M().compose(two3.set(p.x, p.y, p.z), turn4.set(...p.q), whole).multiply(two.makeTranslation(0, -CARTON[1] / 2, 0));
       }
-      if (m) { live.add(c.uid); put(c, m, level); }
+      if (m) { live.add(c.uid); put(c, m); }
     }
     for (const [uid, r] of cartons) if (!live.has(uid)) { empty(r); cartons.delete(uid); }
     glows.dirty = true; moved();
   }
-  function put(c, m, level) {
+  function put(c, m) {
     const cell = labelCell(c), open = !!c.open && c.kind === 'stock', key = `${cell.join()}${open ? `|${c.qty}` : ''}`;
     let r = cartons.get(c.uid);
     if (r?.key !== key) {
       if (r) empty(r);
-      r = {h: (open ? openPool : cartonPool).add(m, {cell}), key, goods: []};
+      const o = r; r = {h: (open ? openPool : cartonPool).add(m, {cell}), key, goods: [], ...(o?.to ? {to: o.to, want: o.want, pos: o.pos, turn: o.turn, x: o.x, y: o.y, z: o.z, q: o.q, idle: o.idle} : {})};
       if (open && c.qty > 0) cartonPile(c, (u, o, p) => r.goods.push({h: stockPool(p.cat).add(u, o), u: u.clone()}));
       cartons.set(c.uid, r);
     }
-    r.level = level; r.m = m; seat(r, tosses.has(c.uid) ? tosses.get(c.uid).now : m);
+    r.m = m;
+    if (c.where !== 'floor') r.to = null;
+    else if (!r.to) { r.to = new THREE.Vector3(); r.want = new THREE.Quaternion(); aimAt(r, c); r.pos = r.to.clone(); r.turn = r.want.clone(); r.idle = true; }
+    seat(r, m);
   }
   const empty = (r) => { r.h.pool.free(r.h); for (const g of r.goods) g.h.pool.free(g.h); };
   const seat = (r, m) => { r.h.pool.set(r.h, m); for (const g of r.goods) g.h.pool.set(g.h, seated.multiplyMatrices(m, g.u)); };
-  // A thrown carton is already where it lands. Until it gets there it is drawn on an arc, with a small hop at the end.
-  function toss(uid, from, done) {
-    if (dirty.cartons) { placeCartons(); dirty.cartons = false; }
-    const r = cartons.get(uid);
-    if (!r) return done?.();
-    const e = r.m.elements, far = Math.hypot(e[12] - from.x, e[14] - from.z);
-    tosses.set(uid, {from, done, t: 0, d: 0.34 + far * 0.055, now: r.m.clone()}); fly(0);
-  }
-  function fly(dt) {
-    for (const [uid, f] of tosses) {
-      const r = cartons.get(uid);
-      if (!r) { tosses.delete(uid); f.done?.(); continue; }
-      f.t += dt;
-      const k = Math.min(1, f.t / f.d), hop = Math.min(1, Math.max(0, (f.t - f.d) / 0.16)), e = r.m.elements, n = f.now.copy(r.m).elements;
-      if (k < 1) {
-        const a = (1 - k) * 0.5; turned.makeRotationX(-a).premultiply(f.now.setPosition(0, 0, 0)); f.now.copy(turned);
-        n[12] = f.from.x + (e[12] - f.from.x) * k; n[14] = f.from.z + (e[14] - f.from.z) * k; n[13] = f.from.y + (e[13] - f.from.y) * k * k + 0.5 * k * (1 - k);
-      } else { if (f.done) { f.done(); f.done = null; } n[13] = e[13] + 0.05 * Math.sin(hop * PI); }
-      seat(r, f.now);
-      if (hop >= 1) { seat(r, r.m); tosses.delete(uid); moved(); }
+  // Boxes that move are drawn a moment behind the simulation, which smooths its steps and, for friends, the gaps between messages.
+  function drift(dt) {
+    let any = false;
+    for (const c of state.cartons) {
+      if (c.where !== 'floor') continue;
+      const r = cartons.get(c.uid);
+      if (!r) continue;
+      if (r.x !== c.x || r.y !== c.y || r.z !== c.z || r.q !== c.q) { aimAt(r, c); r.idle = false; }
+      if (r.idle) continue;
+      const gap = r.pos.distanceTo(r.to), k = gap > 3 ? 1 : 1 - Math.exp(-dt * 30);
+      r.pos.lerp(r.to, k); r.turn.slerp(r.want, k); any = true;
+      if (gap < 0.0008 && r.turn.angleTo(r.want) < 0.002) { r.pos.copy(r.to); r.turn.copy(r.want); r.idle = true; }
+      stand(r); seat(r, r.m);
     }
+    if (any) { glows.dirty = true; moved(); }
   }
+  const aimAt = (r, c) => { const p = L.cartonPose(c); r.to.set(p.x, p.y, p.z); r.want.set(...p.q); r.x = c.x; r.y = c.y; r.z = c.z; r.q = c.q; };
+  const stand = (r) => { r.m.compose(r.pos, r.turn, whole).multiply(two.makeTranslation(0, -CARTON[1] / 2, 0)); };
 
   // Tags, sold-out pictures and restocking hints ----------------------------------------------------------
   const TAG = [0.17, 0.0731];
@@ -258,54 +255,87 @@ export function createContents({scene, state, sim, cards, decalTex, productTex, 
     outlines.end(); auras.end();
   }
 
-  // Checkout: goods start on the dark mat and slide across the scan pad to the mint one -----------------------
-  const tills = new Map();
-  function arrange(items, x0, x1, z0, z1) {                                  // simple row packing, new layer when full
-    const out = [];
-    let x = x1, z = z0, y = 0, deep = 0, high = 0;
-    for (const it of items) {
-      const p = it.type === 'product' ? PRODUCT[it.id] : null, flat = !p || LIES.has(p.cat), [w, h, d] = p ? p.size : [CW, CH, 0.004], fz = flat ? h : d, fy = flat ? d : h;
-      if (x - w < x0 - 0.001) { x = x1; z += deep + 0.015; deep = 0; }
-      if (z + fz > z1 + 0.02 && z > z0) { z = z0; x = x1; y += high + 0.001; high = deep = 0; }
-      out.push({x: x - w / 2, y, z: Math.min(z, Math.max(z0, z1 - fz)) + fz / 2, w, h: fy, d: fz, flat});
-      x -= w + 0.02; deep = Math.max(deep, fz); high = Math.max(high, fy);
+  // Checkout: the visitor sets their goods down one by one, packs on their feet, and each scanned one hops into the bag ----
+  const tills = new Map(), spot_ = new THREE.Vector3(), turn_ = new THREE.Quaternion(), into = new THREE.Vector3(TILL.bag.x, 1.09, TILL.bag.z), upright = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), PI);
+  const TOP = 1.002, G = TILL.goods;
+  const sizeOf = (it) => (it.type === 'product' ? PRODUCT[it.id].size : [CW, CH, (it.ref || it).grade ? 0.012 : 0.004]);
+  // Big things go to the back, packs stand in front, and nothing is put on something else while there is room on the counter.
+  function arrange(items) {
+    const out = items.map((it) => {
+      const p = it.type === 'product' ? PRODUCT[it.id] : null, flat = !p || LIES.has(p.cat), [w, h, d] = sizeOf(it), deep = flat ? h : d;
+      return {w, tall: flat ? d : h, deep, flat, room: p?.cat === 'pack' ? 0.05 : 0.012, bad: p && !flat && ['pack', 'plush'].includes(p.cat), front: p?.cat === 'pack' || w * deep < 0.012};
+    }), done = [];
+    for (const a of [...out].sort((p, q) => p.front - q.front || q.w * q.deep - p.w * p.deep)) {
+      let best = Infinity;
+      for (let x = G.x1 - a.w / 2; ; x -= 0.02) {
+        if (x < G.x0 + a.w / 2 - 1e-6) { if (best < Infinity) break; x = (G.x0 + G.x1) / 2; }
+        const z0 = G.z0 + a.deep / 2, z1 = Math.max(z0, G.z1 - a.deep / 2);
+        for (let z = z0; z < z1 + 1e-6; z += 0.02) {
+          let top = 0;
+          for (const o of done) { const gap = Math.max(a.room, o.room); if (Math.abs(o.x - x) < (o.w + a.w) / 2 + 0.012 && Math.abs(o.z - z) < (o.deep + a.deep) / 2 + (o.front && a.front ? gap : 0.012)) top = Math.max(top, o.top + (o.bad ? 1 : 0)); }
+          const cost = top * 100 + (a.front ? z - z0 : z1 - z) + (G.x1 - x) * 0.05;
+          if (cost < best) { best = cost; a.x = x; a.z = z; a.top = top % 1 + a.tall; }
+        }
+      }
+      done.push(a);
     }
+    const lo = Math.min(...out.map((q) => q.x - q.w / 2)), hi = Math.max(...out.map((q) => q.x + q.w / 2)), back = Math.max(...out.map((q) => q.z + q.deep / 2));
+    for (const q of out) { q.x += (G.x0 + G.x1 - lo - hi) / 2; q.z += Math.max(0, G.z1 - back) / 2; }
     return out;
   }
+  function setDown(till, r, i) {
+    const a = r.a, w = (n) => ((i * 7919 + n * 104729 + String(till.who).length * 31) % 17 - 8) / 8;                                  // a hand is never quite steady
+    turn_.setFromRotationMatrix(compose({rx: a.flat ? -PI / 2 : w(1) * 0.02, ry: PI + w(2) * 0.09, rz: a.flat ? 0 : w(3) * 0.02}, two));
+    till.goods.add(i, r.size, {x: a.x, z: a.z, q: turn_.toArray(), tall: a.tall, foot: [a.w, a.deep], drop: a.flat ? 0.035 : 0.022, soft: r.it.type === 'product' && PRODUCT[r.it.id].cat === 'plush'});
+  }
+  function drawItem(rec, r, s) {
+    const p = r.it.type === 'product' ? PRODUCT[r.it.id] : null;
+    r.m.compose(r.at, r.q, spot_.setScalar(s));
+    const m = M().copy(rec.m).multiply(r.m).multiply(one.makeTranslation(0, -r.size[1] / 2, 0));
+    if (p) m.multiply(scaleOf(p));
+    if (!r.hs) r.hs = p ? [stockPool(p.cat).add(m, {cell: productCell(p.id), color: colourOf(p)})] : addCard(r.it.ref || r.it, m);
+    else if (p) stockPool(p.cat).set(r.hs[0], m);
+    else r.hs.forEach((h, i) => h.pool.set(h, i ? m : M().copy(m).multiply(two.makeScale(CW, CH, 1))));
+  }
+  const clearTill = (uid) => { const t = tills.get(uid); if (t) { t.rows.forEach((r) => freeAll(r.hs)); tills.delete(uid); } };
   function writeTills(dt) {
     const run = sim?.runtime?.counters || {};
-    for (const [uid, till] of tills) if (!recs.has(uid) || hidden === uid || run[uid]?.items !== till.items || till.n !== till.items.length) { till.rows.forEach((r) => freeAll(r.hs)); tills.delete(uid); }
+    for (const [uid, t] of tills) { const c = run[uid]; if (!recs.has(uid) || hidden === uid || !c?.items?.length || c.customerId !== t.who || c.items.length !== t.rows.length) clearTill(uid); }
     for (const rec of recs.values()) {
-      if (rec.f.type !== 'counter' || hidden === rec.f.uid) continue;
-      const c = run[rec.f.uid], items = c?.items;
-      if (!items?.length || c.phase === 'empty') { const old = tills.get(rec.f.uid); if (old) { old.rows.forEach((r) => freeAll(r.hs)); tills.delete(rec.f.uid); } continue; }
-      let till = tills.get(rec.f.uid);
+      const uid = rec.f.uid, c = rec.f.type === 'counter' && hidden !== uid ? run[uid] : null, items = c?.items;
+      if (!items?.length || c.phase === 'empty') { clearTill(uid); continue; }
+      let till = tills.get(uid);
       if (!till) {
-        const G = TILL.goods, a = arrange(items, G.x0, G.x1, G.z0, G.z1), lo = Math.min(...a.map((q) => q.x - q.w / 2)), hi = Math.max(...a.map((q) => q.x + q.w / 2)), back = Math.max(...a.map((q) => q.z + q.d / 2));
-        for (const q of a) { q.x += (G.x0 + G.x1 - lo - hi) / 2; q.z += (G.z1 - back) / 2; }
-        till = {items, n: items.length, rows: items.map((it, i) => ({it, a: a[i], k: it.scanned ? 1 : 0, y: 0.5 + i * 0.12, hs: null, at: new THREE.Vector3()}))};
-        tills.set(rec.f.uid, till);
+        const a = arrange(items), goods = createGoods({x0: G.x0 - 0.02, x1: G.x1 + 0.03, z0: G.z0 - 0.02, z1: G.z1 + 0.03, onKnock: (v) => knock(uid, v)});
+        // k: 0 on the counter, 1 in the bag. wait: how long until the visitor sets it down.
+        till = {who: c.customerId, goods, moving: true, rows: items.map((it, i) => ({it, a: a[i], size: sizeOf(it), k: it.scanned ? 1 : 0, wait: i * 0.09, hs: null, at: new THREE.Vector3(), q: new THREE.Quaternion(), m: M(), from: null}))};
+        tills.set(uid, till);
       }
-      for (const r of till.rows) {
-        const goal = r.it.scanned ? 1 : 0;
-        if (r.hs && r.k === goal && r.y === 0) continue;
-        r.k += Math.sign(goal - r.k) * Math.min(Math.abs(goal - r.k), dt * 3.4); r.y = Math.max(0, r.y - dt * 2.6);
-        // A scanned item hops into the open bag.
-        const e = r.k * r.k * (3 - 2 * r.k), x = r.a.x + (TILL.bag.x - r.a.x) * e, z = r.a.z + (TILL.bag.z - r.a.z) * e, y = 1.002 + r.a.y * (1 - e) + 0.03 * e + Math.sin(e * PI) * 0.07 + Math.min(0.12, r.y * 0.3), p = r.it.type === 'product' ? PRODUCT[r.it.id] : null;
-        r.at.set(x, y, z);
-        // Goods face the cashier: standing ones look toward -z, flat ones lie with their top edge away from the till.
-        const s = r.y > 0.3 || r.k === 1 ? 0.001 : 1 - Math.max(0, e - 0.45) * 1.2, pose = r.a.flat ? {x, y: y + (p ? r.a.h / 2 : 0.002), z: z - r.a.d / 2, ry: PI, rx: -PI / 2, s} : {x, y, z, ry: PI, s};
-        const m = M().copy(rec.m).multiply(compose(pose, one));
-        if (p) m.multiply(scaleOf(p));
-        if (!r.hs) r.hs = p ? [stockPool(p.cat).add(m, {cell: productCell(p.id), color: colourOf(p)})] : addCard(r.it.ref || r.it, m);
-        else if (p) stockPool(p.cat).set(r.hs[0], m);
-        else r.hs.forEach((h, i) => h.pool.set(h, i ? m : M().copy(m).multiply(two.makeScale(CW, CH, 1))));
-      }
+      till.rows.forEach((r, i) => {
+        r.it = items[i];                                                    // a friend's copy arrives as new objects each time
+        if (!r.it.scanned && r.k > 0) { r.k = 0; r.from = null; r.wait = 0; freeAll(r.hs); r.hs = null; }
+        if (!till.goods.has(i) && !r.from && r.k === 0 && (r.wait -= dt) <= 0) { setDown(till, r, i); till.moving = true; }
+      });
+      const was = till.moving; till.moving = till.goods.step(dt);
+      if (was && !till.moving) moved();
+      till.rows.forEach((r, i) => {
+        const pose = till.goods.pose(i);
+        if (pose && (was || !r.hs)) { r.at.fromArray(pose.p); r.at.y += TOP; r.q.fromArray(pose.q); drawItem(rec, r, 1); }
+        if (!r.it.scanned || r.k >= 1) return;
+        if (!r.from) {
+          if (!pose) { r.k = 1; return; }                                   // rung up before it was ever set down
+          r.from = {at: r.at.clone(), q: r.q.clone()}; till.goods.take(i); till.moving = true;
+        }
+        r.k = Math.min(1, r.k + dt * 3.4);
+        const e = r.k * r.k * (3 - 2 * r.k);
+        r.at.lerpVectors(r.from.at, into, e); r.at.y += Math.sin(e * PI) * 0.12; r.q.slerpQuaternions(r.from.q, upright, e);
+        drawItem(rec, r, r.k === 1 ? 0.001 : 1 - Math.max(0, e - 0.45) * 1.2);
+      });
     }
   }
 
   const api = {
-    recs, tills, mats, stockGeo, cardGeo, cartons, toss, model, tags, tagMat, quad, stockPool, addCard, colourOf, labelCell, placeCartons,
+    recs, tills, mats, stockGeo, cardGeo, cartons, model, tags, tagMat, quad, stockPool, addCard, colourOf, labelCell, placeCartons,
     syncAll() {
       const live = new Set(state.furniture.map((f) => f.uid));
       for (const uid of [...recs.keys()]) if (!live.has(uid)) api.remove(uid);
@@ -321,13 +351,13 @@ export function createContents({scene, state, sim, cards, decalTex, productTex, 
     get hidden() { return hidden; },
     setHeld(c) { held = c; dirty.outline = true; },
     touch(k) { dirty[k] = true; },
-    levelOf: (uid) => cartons.get(uid)?.level || 0,
+    boxAt: (uid) => cartons.get(uid)?.m || null,          // matrix of a carton, origin at the middle of its underside
     carry: carried,
     setSphere(s) { sphere = s; for (const set of [bodies, glasses]) for (const k in set) set[k].setSphere(s); for (const p of [tagPool, outlines, auras, dust, jellyPool.p]) p?.setSphere(s); },
     update(dt, t) {
       now = t;
       if (dirty.cartons) { placeCartons(); dirty.cartons = false; }
-      if (tosses.size) fly(dt);
+      drift(dt);
       for (const tw of tweens) {
         tw.t += dt / tw.d;
         const e = Math.min(1, tw.t), k = 1 - (1 - e) ** 3;

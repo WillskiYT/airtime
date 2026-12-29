@@ -54,9 +54,29 @@ Public domain (CC0 1.0). `tools/textures.mjs` resizes them and evens out their c
 | `rubber` | ambientCG, https://ambientcg.com/a/Rubber004 |
 | `plywood` | Poly Haven, https://polyhaven.com/a/plywood |
 
+## Sky: `sky/`
+
+Made from Deep Star Maps 2020, https://svs.gsfc.nasa.gov/4851/, by NASA's Goddard Space Flight Center Scientific Visualization Studio (Ernie Wright). Star data: Hipparcos-2, Tycho-2 and Gaia DR2 (ESA/Gaia/DPAC). NASA media are generally not subject to copyright in the United States, https://www.nasa.gov/nasa-brand-center/images-and-media/. NASA does not endorse this game.
+Changes: `tools/sky.py` adjusts the exposure of the Milky Way map and turns the brightest 9,000 stars into points.
+
+- `milkyway.webp` from `milkyway_2020_4k.exr`
+- `stars.bin` from `hiptyc_2020_8k.exr`
+
+## Interface font: Fredoka
+
+Copyright 2016 The Fredoka Project Authors, https://github.com/hafontia/Fredoka-One, SIL Open Font License 1.1, https://openfontlicense.org.
+
+## Box physics: cannon-es
+
+The game bundles cannon-es 0.20.0, https://github.com/pmndrs/cannon-es, MIT licence.
+
+> Copyright (c) 2015 cannon.js Authors. Permission, conditions and disclaimer are the MIT licence text printed in full below.
+
 ## Connecting players: PeerJS
 
 The game bundles PeerJS 1.5.5, https://github.com/peers/peerjs, MIT licence, and uses its free public introduction service.
+
+When a direct line fails, sealed messages pass through the free public MQTT brokers of shiftr.io, EMQX or HiveMQ. The client for that is original to this project.
 
 > Copyright (c) 2015 Michelle Bu and Eric Zhang, http://peerjs.com
 >

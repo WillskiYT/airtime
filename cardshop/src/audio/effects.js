@@ -32,6 +32,9 @@ export const EFFECTS = {
   stamp: (v, t, o, r) => { thud(v, t, 160, 0.26, r); v.hiss(t + 0.015, {f: 1300, q: 0.8, d: 0.07, g: 0.09}); click(v, t + 0.16, 900, 0.07, r); },
   // Carrying and stocking
   lift: (v, t, o, r) => { paper(v, t, 0.13, 450, 1000, 0.13, r); v.tone(t, {f: 110 * r.near(0.06), to: 150, d: 0.1, g: 0.08}); },
+  knock: (v, t, o, r) => { const g = Math.min(1, o.v || 0.5); click(v, t, 900 * r.near(0.2), 0.03 + 0.05 * g, r); board(v, t, 0.04 * g, r); },
+  bump: (v, t, o, r) => { const g = Math.min(1, (o.v || 1) / 6); board(v, t, 0.05 + 0.3 * g, r); if (g > 0.35) board(v, t + 0.05 * r.near(0.3), 0.08 * g, r); },
+  throw: (v, t, o, r) => { const g = 0.4 + 0.6 * (o.v || 0); paper(v, t, 0.1, 500, 1200, 0.1 * g, r); v.hiss(t + 0.02, {f: 500, to: 1500, q: 0.7, a: 0.05, d: 0.16, g: 0.1 * g}); },
   drop: (v, t, o, r) => { board(v, t, 0.3, r); board(v, t + 0.06 * r.near(0.2), 0.1, r); },
   place: (v, t, o, r) => { thud(v, t, 92, 0.32, r); v.hiss(t + 0.03, {f: 330, q: 1.5, d: 0.14, g: 0.11, room: 0.25}); click(v, t + 0.13, 1100, 0.08, r); },
   stock: (v, t, o, r) => { board(v, t, 0.13, r); click(v, t + 0.012, 1700 * r.near(0.15), 0.05, r); },

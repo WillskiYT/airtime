@@ -7,7 +7,7 @@ import * as L from '../core/layout.js';
 import {fmt} from '../core/money.js';
 
 const PAD_COLS = 5, PAD_ROWS = 4, PAD_HIGH = 4, PAD_ROOM = PAD_COLS * PAD_ROWS * PAD_HIGH;
-const HANDFUL = 8, DELIVERY = 12, RACK_FEE = 150, SELL_BACK = 0.5;
+const HANDFUL = 8, DELIVERY = 12, SELL_BACK = 0.5;
 const count = (n, max) => Number.isInteger(n) && n >= 1 && n <= max;
 
 export function installStock(S) {
@@ -32,6 +32,7 @@ export function installStock(S) {
   S.removeCarton = (c) => { state.cartons.splice(state.cartons.indexOf(c), 1); bus.emit('carton:remove', {uid: c.uid}); };
   S.addCarton = (data, x, z) => {
     const c = {uid: nextUid(state), kind: 'stock', product: null, qty: 0, furn: null, x, z, rot: 0, where: 'floor', rack: null, ...data};
+    if (c.where === 'floor') S.perch(c);
     state.cartons.push(c);
     bus.emit('carton:add', {uid: c.uid});
     return c;
@@ -44,6 +45,7 @@ export function installStock(S) {
       if (stackAt(x, z).length <= h) return {x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100};
     }
   };
+  S.padSpot = padSpot;
   const onPad = () => state.cartons.filter((c) => c.where === 'floor' && Math.abs(c.x - L.PAD.x) <= L.PAD.w / 2 + 0.2 && Math.abs(c.z - L.PAD.z) <= L.PAD.d / 2 + 0.2).length;
   S.freeRackSlots = () => {
     const used = new Set(state.cartons.filter((c) => c.where === 'rack').map((c) => `${c.rack.uid}:${c.rack.slot}`)), out = [];
@@ -119,9 +121,9 @@ export function installStock(S) {
     return null;
   };
   S.layoutChanged = () => {
-    for (const c of state.cartons) if (c.where === 'floor' && S.nav.blocked(c.x, c.z, 0.2)) {
+    for (const c of state.cartons) if (c.where === 'floor' && (c.y || 0) < 0.25 && S.nav.blocked(c.x, c.z, 0.12)) {
       const at = S.nav.nearest(c.x, c.z, 4) || padSpot();
-      c.x = at.x; c.z = at.z; cartonChanged(c);
+      c.x = at.x; c.z = at.z; S.perch(c); cartonChanged(c);
     }
     for (const d of [...state.dust]) if (S.nav.blocked(d.x, d.z, 0.1)) S.removeDust(d);
     S.refreshAppeal();
@@ -141,7 +143,7 @@ export function installStock(S) {
   };
 
   // Orders -----------------------------------------------------------------------------------------
-  function quote(lines, {toRacks = false} = {}) {
+  function quote(lines) {
     if (!Array.isArray(lines) || !lines.length) return no('Nothing in the order');
     let goods = 0, cartons = 0, kits = 0;
     for (const l of lines) {
@@ -149,7 +151,7 @@ export function installStock(S) {
         const t = FURN[l.furn];
         if (!t) return no('No such furniture');
         if (!count(l.qty, 20)) return no('Pick a quantity from 1 to 20');
-        if (state.level < t.level) return no(`${t.name} unlocks at rank ${t.level}`);
+        if (state.level < t.level) return no(`${t.name} unlocks at level ${t.level}`);
         if (t.max) {
           const have = state.furniture.filter((f) => f.type === l.furn).length + state.cartons.filter((c) => c.furn === l.furn).length
             + state.orders.reduce((n, o) => n + o.lines.reduce((k, x) => k + (x.furn === l.furn ? x.qty : 0), 0), 0);
@@ -164,16 +166,15 @@ export function installStock(S) {
         goods += S.unitCost(p.id) * p.carton * l.cartons; cartons += l.cartons;
       }
     }
-    const fee = toRacks ? cartons * RACK_FEE : 0;
-    return yes({goods, fee, total: goods + fee, cartons, kits, eta: DELIVERY});
+    return yes({total: goods, cartons, kits, eta: DELIVERY});
   }
+  // Everything lands on the pad outside. Carrying it in is the player's job, or the crew's.
   const arrive = (o) => {
-    const made = [], free = o.toRacks ? S.freeRackSlots() : [];
+    const made = [];
     for (const l of o.lines) for (let i = 0; i < (l.cartons || l.qty); i++) {
       const data = l.furn ? {kind: 'furniture', furn: l.furn, qty: 1} : {product: l.product, qty: PRODUCT[l.product].carton};
-      const rack = !l.furn && free.shift();
-      const at = rack ? S.furn(rack.uid) : padSpot();
-      made.push(S.addCarton(rack ? {...data, where: 'rack', rack} : data, at.x, at.z).uid);
+      const at = padSpot();
+      made.push(S.addCarton(data, at.x, at.z).uid);
     }
     bus.emit('order:arrived', {cartons: made});
   };
@@ -184,9 +185,10 @@ export function installStock(S) {
   // Modules ----------------------------------------------------------------------------------------
   // The two that come with building B do not make the next one dearer.
   const docked = () => state.modules.length - (L.hasLot(state) ? L.LOT.start.length : 0);
-  const moduleCost = () => Math.round(38000 * 1.24 ** (docked() - 2) / 1000) * 1000;
-  const moduleLevel = () => Math.max(2, Math.ceil((docked() - 1) * 1.5));
-  const LEASE = {cost: 100000, level: 3};                                // building B: two modules and two doors in one go
+  // ahead: how many modules later, for showing what the ones after the next will take
+  const moduleCost = (ahead = 0) => Math.round(38000 * 1.24 ** (docked() - 2 + ahead) / 1000) * 1000;
+  const moduleLevel = (ahead = 0) => Math.max(2, Math.ceil((docked() - 1 + ahead) * 1.5));
+  const LEASE = {cost: 700000, level: 3};                                // building B: two modules and two doors in one go
   // Walls move when modules dock, so every existing piece must still be legal afterwards.
   const moduleFault = (next) => {
     const was = state.modules;
@@ -202,18 +204,16 @@ export function installStock(S) {
 
   Object.assign(sim, {
     quote,
-    order(lines, opts = {}) {
-      const q = quote(lines, opts);
+    order(lines) {
+      const q = quote(lines);
       if (!q.ok) return q;
       const pending = state.orders.reduce((n, o) => n + o.lines.reduce((k, l) => k + (l.cartons || l.qty), 0), 0);
-      const racked = opts.toRacks ? Math.min(q.cartons, Math.max(0, S.freeRackSlots().length - state.orders.reduce((n, o) => n + (o.toRacks ? o.lines.reduce((k, l) => k + (l.cartons || 0), 0) : 0), 0))) : 0;
-      if (opts.toRacks && racked < q.cartons) return no(racked ? `Only ${racked} free rack spaces` : 'No free rack space');
-      if (onPad() + pending + q.cartons + q.kits - racked > PAD_ROOM) return no('The delivery pad is full. Clear some cartons first');
+      if (onPad() + pending + q.cartons + q.kits > PAD_ROOM) return no('The delivery pad is full. Clear some cartons first');
       if (state.money < q.total) return no(`That costs ${fmt(q.total)}. You have ${fmt(state.money)}`);
       const kits = lines.reduce((n, l) => n + (l.furn ? FURN[l.furn].cost * l.qty : 0), 0);
       if (q.total - kits) S.spend(q.total - kits, 'stock');
       if (kits) S.spend(kits, 'furniture');
-      state.orders.push({id: nextUid(state), lines: lines.map((l) => ({...l})), toRacks: !!opts.toRacks, eta: DELIVERY, total: q.total});
+      state.orders.push({id: nextUid(state), lines: lines.map((l) => ({...l})), eta: DELIVERY, total: q.total});
       S.stat('ordered', q.cartons);
       if (q.kits) S.stat('kits', q.kits);
       bus.emit('order:placed');
@@ -223,7 +223,7 @@ export function installStock(S) {
       const p = PRODUCT[id];
       if (!p || p.crafted) return no('No such licence');
       if (state.licenses.includes(id)) return no('You already have this licence');
-      if (state.level < p.license.level) return no(`Unlocks at rank ${p.license.level}`);
+      if (state.level < p.license.level) return no(`Unlocks at level ${p.license.level}`);
       if (!S.spend(p.license.cost, 'licence')) return no(`This licence costs ${fmt(p.license.cost)}`);
       state.licenses.push(id);
       S.ensurePrice(id);
@@ -231,11 +231,11 @@ export function installStock(S) {
       bus.emit('license', {product: id});
       return yes({product: id});
     },
-    moduleQuote: () => ({cost: moduleCost(), level: moduleLevel(), rent: S.moduleRent(), spots: L.dockable(state)}),
+    moduleQuote: () => ({cost: moduleCost(), level: moduleLevel(), rent: S.moduleRent(), spots: L.dockable(state), ahead: Array.from({length: 18}, (_, i) => ({cost: moduleCost(i), level: moduleLevel(i)}))}),
     buyModule(cx, cz, kind = 'shop') {
       if (!['shop', 'storage'].includes(kind)) return no('Pick shop or storage');
       if (!L.dockable(state).some((c) => c.cx === cx && c.cz === cz)) return no(cx > 0 && !L.hasLot(state) ? 'That side is building B. Rent it first' : 'Nothing can dock there');
-      if (state.level < moduleLevel()) return no(`Your next module unlocks at rank ${moduleLevel()}`);
+      if (state.level < moduleLevel()) return no(`Your next module unlocks at level ${moduleLevel()}`);
       const cost = moduleCost();
       if (state.money < cost) return no(`A module costs ${fmt(cost)}`);
       const why = changeModules([...state.modules, {cx, cz, kind, ...(cx > 0 && L.hasLot(state) ? {b: true} : {})}]);
@@ -250,7 +250,7 @@ export function installStock(S) {
     leaseLot() {
       if (L.hasLot(state)) return no('Building B is already yours');
       if (L.lotTaken(state)) return no('Your shop already fills that side');
-      if (state.level < LEASE.level) return no(`Building B unlocks at rank ${LEASE.level}`);
+      if (state.level < LEASE.level) return no(`Building B unlocks at level ${LEASE.level}`);
       if (state.money < LEASE.cost) return no(`Building B costs ${fmt(LEASE.cost)}`);
       const why = changeModules([...state.modules, ...L.LOT.start.map(([cx, cz]) => ({cx, cz, kind: 'storage', b: true}))]);
       if (why) return no(/^Move/.test(why) ? `${why}. The new door goes there` : why);
@@ -274,7 +274,7 @@ export function installStock(S) {
       const s = STYLE[id];
       if (!s) return no('No such style');
       if (state.stylesOwned.includes(id)) return no('You already own this style');
-      if (state.level < s.level) return no(`Unlocks at rank ${s.level}`);
+      if (state.level < s.level) return no(`Unlocks at level ${s.level}`);
       if (!S.spend(s.cost, 'style')) return no(`This costs ${fmt(s.cost)}`);
       state.stylesOwned.push(id);
       return yes();
@@ -373,7 +373,7 @@ export function installStock(S) {
       if (!at) return no('No room there');
       const pile = stackAt(at.x, at.z, c);
       if (pile.length && pile.length < PAD_HIGH) { at.x = pile[0].x; at.z = pile[0].z; }
-      Object.assign(c, {x: at.x, z: at.z, rot: (rot | 0) & 3, where: 'floor', rack: null}); delete c.who;
+      Object.assign(c, {x: at.x, z: at.z, rot: (rot | 0) & 3, where: 'floor', rack: null}); delete c.who; S.perch(c);
       state.cartons.push(...state.cartons.splice(state.cartons.indexOf(c), 1));      // newest on top of its pile
       cartonChanged(c);
       return yes({x: c.x, z: c.z});

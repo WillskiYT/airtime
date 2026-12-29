@@ -112,7 +112,7 @@ export function installCalendar(S) {
     setEvent(id) {
       const e = EVENT[id], day = state.phase === 'report' ? state.day + 1 : state.day;
       if (!e) return no('No such event');
-      if (state.level < e.level) return no(`${e.name} unlocks at rank ${e.level}`);
+      if (state.level < e.level) return no(`${e.name} unlocks at level ${e.level}`);
       if (state.phase === 'closing') return no('Plan the next one after closing');
       if (state.event?.on) return no('Tonight already has an event');
       const seats = state.furniture.reduce((n, f) => n + FURN[f.type].seats.length, 0);

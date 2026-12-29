@@ -8,8 +8,10 @@
     "test": "node --test \"test/*.test.mjs\""
   },
   "dependencies": {
+    "@fontsource/fredoka": "5.2.10",
     "@fontsource/red-hat-text": "5.2.8",
     "@fontsource/unbounded": "5.2.8",
+    "cannon-es": "0.20.0",
     "esbuild": "0.28.2",
     "peerjs": "1.5.5",
     "three": "0.170.0"

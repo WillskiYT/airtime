@@ -6,6 +6,7 @@ import {VISITOR_SPECIES} from '../data/crew.js';
 import {nextUid} from '../core/state.js';
 import {hash, createRng} from '../core/rng.js';
 import {autoDeck} from '../duel/rules.js';
+import {REVIEWS, REVIEWERS, REVIEWS_KEPT} from '../data/reviews.js';
 import {KINDS, REASONS, LINES, SPECIES_WEIGHTS, OUTFITS, SKINS, DUEL_NAMES} from './people.js';
 
 export const MAX_PEOPLE = 25;
@@ -276,8 +277,18 @@ export function installCustomers(S) {
     } else S.logServed(p);
     p.mood = happy && !p.notes.some((c) => c === 'price' || c === 'dust' || c === 'queue') ? 'happy' : happy || p.why === 'look' ? 'fine' : 'upset';
     p.pace *= p.mood === 'upset' ? 1.15 : 1;
+    review(p, !happy ? p.why : p.mood !== 'happy' ? 'mixed' : p.duelled ? 'duelled' : p.dealt ? 'dealt' : p.played && !p.paid ? 'played' : 'paid');
     exit(p);
   };
+  // About two in five visitors write a few words. This has dice of its own, so it changes nothing else about the day.
+  function review(p, why) {
+    const r = createRng(hash(`${state.seed}:review:${p.id}`)), d = REVIEWS[why];
+    if (!d || !r.chance(0.4)) return;
+    const used = state.reviews.slice(0, 12).map((x) => x.text), fresh = d.text.filter((t) => !used.includes(t));
+    state.reviews.unshift({id: p.id, name: r.pick(REVIEWERS), day: state.day, minute: Math.floor(state.minute), stars: r.int(...d.stars), text: r.pick(fresh.length ? fresh : d.text)});
+    if (state.reviews.length > REVIEWS_KEPT) state.reviews.length = REVIEWS_KEPT;
+    bus.emit('review', {id: p.id});
+  }
   const exit = (p) => S.goTo(p, {x: (rng.chance(0.5) ? 1 : -1) * rng.range(15.8, 16.8), z: rng.range(4.2, 7.6)}, 'gone');
   const remove = (p) => { run.customers.splice(run.customers.indexOf(p), 1); };
 
@@ -385,7 +396,7 @@ export function installCustomers(S) {
     door(p) {
       if (state.phase !== 'open') { p.leaving = true; p.mood = 'fine'; return exit(p); }
       const inside = run.customers.reduce((n, o) => n + (inShop(o) && !o.leaving), 0);
-      if (inside >= S.capacity()) { S.logTurnedAway(); note(p, 'crowd'); p.leaving = true; p.mood = 'upset'; return exit(p); }
+      if (inside >= S.capacity()) { S.logTurnedAway(); note(p, 'crowd'); p.leaving = true; p.mood = 'upset'; review(p, 'crowd'); return exit(p); }
       const at = nav.nearest(rng.range(-0.5, 0.5), -1.2, 1) || {x: 0, z: -0.8};
       p.entered = true;
       S.today().customers++; state.totals.customers++;

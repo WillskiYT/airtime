@@ -24,7 +24,7 @@ export function contractsTab(env) {
       const all = sim.contracts(), mine = all.filter((c) => c.active), offers = all.filter((c) => !c.active);
       return h('div.pad.stack', {style: {height: '100%'}}, h('p.mut', null, 'Clients take goods from your cartons first, then from your shelves. For card orders the cheapest matching spares go, never your duel deck.'),
         mine.length > 0 && h('h3', null, 'Yours'), mine.length > 0 && h('div.tiles', {style: {'--t': '18rem'}}, mine.map(card)),
-        h('h3', null, 'Offers'), offers.length ? h('div.tiles', {style: {'--t': '18rem'}}, offers.map(card)) : none('contracts', 'No offers today', state.level < 3 ? 'Clients start to write once your shop is rank 3.' : 'New ones arrive in the morning mail.'));
+        h('h3', null, 'Offers'), offers.length ? h('div.tiles', {style: {'--t': '18rem'}}, offers.map(card)) : none('contracts', 'No offers today', state.level < 3 ? 'Clients start to write once your shop is level 3.' : 'New ones arrive in the morning mail.'));
     },
   };
 }
@@ -71,9 +71,9 @@ export function gradingTab(env) {
         back && h('div.box.stack.tight', {key: 'b'}, h('div.row', null, h('h3.grow', null, 'Your results'), btn('Done', () => { back = null; env.redraw(); }, {cls: 'small'})), h('div.tiles', {style: {'--t': '9rem'}}, back.map((c) => h('div.tile', {key: String(c.uid), class: c.grade >= 9 ? 'on' : ''}, env.cardPic(c.key, {grade: c.grade, w: 260, cls: 'card'}), h('span', null, h('b', null, `Grade ${c.grade}`), h('small', null, `${fmtShort(c.raw)} to ${fmtShort(c.value)}`)))))),
         h('div.row.wrap', {key: 'h'}, h('h3.grow', null, keys.length ? `${plural(keys.length, 'card')} on the desk` : 'Choose cards to send'), btn(keys.length ? 'Change cards' : 'Choose from the album', choose, {cls: keys.length ? 'small' : 'go small', ic: 'card'})),
         keys.length ? h('div.cols', {key: 'c'}, h('div.stack.tight', null, loupe(keys[open]), h('div.minis', null, keys.map((k, i) => h('button.mini', {key: `${k}:${i}`, type: 'button', class: i === open ? 'at' : '', onclick: () => { open = i; env.redraw(); }, 'aria-label': `Inspect ${env.info(k).name}`, 'aria-pressed': String(i === open)}, env.cardPic(k, {w: 120}))))),
-          h('div.stack.tight', null, h('h4', null, 'Lab'), labs.map((s) => h('button.tile', {key: s.id, type: 'button', class: `${s === lab ? 'on' : ''} ${labOpen(s) ? '' : 'dim'}`, disabled: !labOpen(s), 'aria-pressed': String(s === lab), style: {padding: '.6rem .9rem', gap: '.1rem'}, onclick: () => { lab = s; env.redraw(); }}, h('span.row', null, h('b.grow', null, s.name), h('span.sm', null, labOpen(s) ? `Back in ${plural(s.days, 'day')}` : `Rank ${s.level}`)), h('small', null, `${fmt(s.fee)} plus ${Math.round(s.share * 100)}% of value, each card`))),
+          h('div.stack.tight', null, h('h4', null, 'Lab'), labs.map((s) => h('button.tile', {key: s.id, type: 'button', class: `${s === lab ? 'on' : ''} ${labOpen(s) ? '' : 'dim'}`, disabled: !labOpen(s), 'aria-pressed': String(s === lab), style: {padding: '.6rem .9rem', gap: '.1rem'}, onclick: () => { lab = s; env.redraw(); }}, h('span.row', null, h('b.grow', null, s.name), h('span.sm', null, labOpen(s) ? `Back in ${plural(s.days, 'day')}` : `Level ${s.level}`)), h('small', null, `${fmt(s.fee)} plus ${Math.round(s.share * 100)}% of value, each card`))),
             q?.ok && h('div.kv', null, h('b', {key: 'a'}, 'Total fee'), h('b', {key: 'b'}, fmt(q.fee)), h('span', {key: 'c'}, 'Back on'), h('span', {key: 'd'}, `Day ${q.dueDay}`)),
-            btn(locked ? `Opens at rank ${lab.level}` : `Send for ${q?.ok ? fmt(q.fee) : ''}`, send, {cls: 'go', disabled: locked || !q?.ok || q.fee > state.money, snd: 'none'}), h('span.sm.mut', null, 'Every lab gives the same grade. You pay for speed.')))
+            btn(locked ? `Opens at level ${lab.level}` : `Send for ${q?.ok ? fmt(q.fee) : ''}`, send, {cls: 'go', disabled: locked || !q?.ok || q.fee > state.money, snd: 'none'}), h('span.sm.mut', null, 'Every lab gives the same grade. You pay for speed.')))
           : none('loupe', 'Look before you pay', 'The loupe shows the wear on each card and the grades it could still get. Looking is free.'),
         out.length > 0 && h('div.stack.tight', {key: 'o'}, h('h3', null, 'At the lab'), out.map((g) => h('div.row.sm', {key: String(g.id)}, ic('clock', 1.1), h('span.grow', null, `${plural(g.keys.length, 'card')}, ${labs.find((s) => s.id === g.service)?.name}`), h('b', null, `Day ${g.dueDay}`)))));
     },
@@ -93,7 +93,7 @@ export function goalsTab(env) {
       const all = env.goals(), done = all.filter((g) => g.claimed), open = all.filter((g) => !g.claimed).sort((a, b) => b.done - a.done || b.tutorial - a.tutorial || b.progress / b.target - a.progress / a.target);
       const move = sim.canRelocate(), list = show === 'open' ? open : done;
       return h('div', {style: {display: 'grid', 'grid-template-rows': 'auto minmax(0,1fr)', height: '100%'}}, h('div.tools', null, seg([['open', `To do (${open.length})`], ['done', `Done (${done.length})`], ['move', 'Relocate']], show, (v) => { show = v; sure = false; env.redraw(); }, 'Show'), h('span.grow'), h('span.sm.mut', null, `Record: ${state.duel.wins} duels won, ${state.totals.sales.toLocaleString('en-US')} items sold`)),
-        show === 'move' ? h('div.pad.stack', {key: 'move'}, h('h3', null, 'Move to a busier station'), h('p', null, 'You keep your cards, slabs, crew, styles and records. The shop, its stock, furniture, licences and rank start over.'), h('div.box', null, h('b', null, move.bonus.text), h('p.sm.mut', null, `You begin with ${fmt(move.bonus.start)} on top of the usual fund. Moves so far: ${state.moves}`)),
+        show === 'move' ? h('div.pad.stack', {key: 'move'}, h('h3', null, 'Move to a busier station'), h('p', null, 'You keep your cards, slabs, crew, styles and records. The shop, its stock, furniture, licences and level start over.'), h('div.box', null, h('b', null, move.bonus.text), h('p.sm.mut', null, `You begin with ${fmt(move.bonus.start)} on top of the usual fund. Moves so far: ${state.moves}`)),
           sure ? h('div.row', null, btn('Pack up and go', () => { sure = false; if (env.run(sim.relocate(), {sound: 'dock', text: 'Welcome to your new station', tone: 'gold'})) env.ui.close(); }, {cls: 'bad', snd: 'none'}), btn('Stay here', () => { sure = false; env.redraw(); })) : btn(move.ok ? 'Relocate' : move.reason, () => { sure = true; env.redraw(); }, {cls: 'go', disabled: !move.ok}))
           : h('div.scroll.list', {key: show}, list.map(row), !list.length && none('goals', show === 'done' ? 'Nothing finished yet' : 'Every goal is done')));
     },
@@ -107,16 +107,24 @@ export function billsTab(env) {
   return {
     badge: () => { const b = state.bills; return b.due && b.due - state.day <= 1 && b.rent + b.power + b.wages > 0 ? 1 : 0; },
     view() {
-      const b = sim.billsInfo(), late = b.due - state.day, cents = parseMoney(amount) || 0, last = state.history.slice(-7);
-      const most = Math.max(1, ...last.map((r) => Math.abs(r.profit)));
+      const b = sim.billsInfo(), late = b.due - state.day;
       return h('div.pad.stack', {style: {height: '100%'}}, h('div.cols', null,
         h('div.box.stack.tight', null, h('h3', null, 'Owed now'), h('b.big', null, fmt(b.owed)), b.owed > 0 ? h('span.sm', {class: late <= 1 ? 'loss' : 'mut'}, late < 0 ? 'Overdue' : `${left(late)}. Unpaid bills are taken from your cash, and the rest joins your loan.`) : h('span.sm.mut', null, 'All paid up'),
           b.owed > 0 && h('div.kv.sm', null, line('r', 'Rent and dock levy', fmt(state.bills.rent)), line('p', 'Power', fmt(state.bills.power)), line('w', 'Wages', fmt(state.bills.wages))), btn(b.owed ? `Pay ${fmt(b.owed)}` : 'Nothing to pay', () => env.run(sim.payBills(), {sound: 'stamp', text: 'Bills paid'}), {cls: 'go', disabled: !b.owed || state.money < b.owed, snd: 'none'})),
-        h('div.box.stack.tight', null, h('h3', null, 'Cost of a day'), h('div.kv.sm', null, line('r', `Rent, ${plural(state.modules.length, 'module')} at ${fmt(b.moduleRent)}`, fmt(b.rent)), line('p', 'Power', fmt(b.power)), line('w', 'Wages', fmt(b.wages)), line('l', 'Dock levy on takings', `${Math.round(b.levy * 100)}%`)), h('b', null, `${fmt(b.rent + b.power + b.wages)} before the levy`), h('span.sm.mut', null, 'Added to your bills each evening.'))),
-      h('div.box.stack.tight', null, h('div.row', null, h('h3.grow', null, 'Harbor loan'), h('b', null, b.loan ? `${fmt(b.loan)} left` : 'No loan')), h('p.sm.mut', null, `One fee of ${Math.round(b.loanFee * 100)}% when you borrow and no interest after that. A tenth of each day's takings goes toward it.`),
+        costs(b)),
+      books(b));
+    },
+    // Everything but the bills themselves, for the phone.
+    books: () => { const b = sim.billsInfo(); return h('div.stack', null, costs(b), books(b)); },
+  };
+  function costs(b) {
+    return h('div.box.stack.tight', null, h('h3', null, 'Cost of a day'), h('div.kv.sm', null, line('r', `Rent, ${plural(state.modules.length, 'module')} at ${fmt(b.moduleRent)}`, fmt(b.rent)), line('p', 'Power', fmt(b.power)), line('w', 'Wages', fmt(b.wages)), line('l', 'Dock levy on takings', `${Math.round(b.levy * 100)}%`)), h('b', null, `${fmt(b.rent + b.power + b.wages)} before the levy`), h('span.sm.mut', null, 'Added to your bills each evening.'));
+  }
+  function books(b) {
+    const cents = parseMoney(amount) || 0, last = state.history.slice(-7), most = Math.max(1, ...last.map((r) => Math.abs(r.profit)));
+    return [h('div.box.stack.tight', null, h('div.row', null, h('h3.grow', null, 'Harbor loan'), h('b', null, b.loan ? `${fmt(b.loan)} left` : 'No loan')), h('p.sm.mut', null, `One fee of ${Math.round(b.loanFee * 100)}% when you borrow and no interest after that. A tenth of each day's takings goes toward it.`),
         h('div.row.wrap', null, h('input', {type: 'text', inputmode: 'decimal', value: amount, 'aria-label': 'Amount', style: {width: '7.5rem'}, oninput: (e) => { amount = e.target.value; env.redraw(); }}), btn(`Borrow ${fmtShort(cents)}`, () => env.run(sim.takeLoan(cents), {text: 'Loan paid out'}), {cls: 'small', disabled: cents < 1000, snd: 'none'}), b.loan > 0 && btn(`Pay back ${fmtShort(Math.min(cents, b.loan))}`, () => env.run(sim.repayLoan(cents), {sound: 'stamp'}), {cls: 'small', disabled: !cents || state.money < Math.min(cents, b.loan), snd: 'none'}),
           b.loan > 0 && btn('Pay it all', () => env.run(sim.repayLoan(b.loan), {sound: 'stamp', text: 'Loan cleared', tone: 'gold'}), {cls: 'small', disabled: state.money < b.loan, snd: 'none'}), h('span.sm.mut', null, `Limit ${fmtShort(b.loanLimit)}`))),
-      last.length > 1 && h('div.stack.tight', null, h('h3', null, 'Profit, last days'), h('div.chart', null, last.map((r) => h('div', {key: String(r.day)}, h('span', null, fmtShort(r.profit)), h('i', {class: r.profit < 0 ? 'neg' : '', style: {'--v': `${Math.round(Math.abs(r.profit) / most * 78)}%`}})))), h('div.row', {style: {gap: '.35rem'}}, last.map((r) => h('span.sm.mut', {key: String(r.day), style: {flex: 1, 'text-align': 'center'}}, `Day ${r.day}`)))));
-    },
-  };
+      last.length > 1 && h('div.stack.tight', null, h('h3', null, 'Profit, last days'), h('div.chart', null, last.map((r) => h('div', {key: String(r.day)}, h('span', null, fmtShort(r.profit)), h('i', {class: r.profit < 0 ? 'neg' : '', style: {'--v': `${Math.round(Math.abs(r.profit) / most * 78)}%`}})))), h('div.row', {style: {gap: '.35rem'}}, last.map((r) => h('span.sm.mut', {key: String(r.day), style: {flex: 1, 'text-align': 'center'}}, `Day ${r.day}`))))];
+  }
 }

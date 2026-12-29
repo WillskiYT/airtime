@@ -78,7 +78,7 @@ export function licencesTab(env) {
     return h('div.tile', {key: p.id, class: !own && !ready ? 'dim' : ''},
       h('div.row', null, env.porthole(p.id, 'product', '4rem'), h('span.grow', null, h('b', null, p.name), h('small', null, CATEGORY_NAMES[p.cat]))),
       h('span.sm', null, `Costs ${fmt(sim.unitCost(p.id))}, market ${fmt(sim.marketPrice(p.id))}. Earns about ${fmtShort(per * p.carton)} per carton at market.`),
-      h('div.acts', null, own ? h('span.pill.mint', null, ic('check', 0.95), 'Yours') : !ready ? h('span.pill', null, ic('lock', 0.95), `Rank ${p.license.level}, ${fmtShort(p.license.cost)}`)
+      h('div.acts', null, own ? h('span.pill.mint', null, ic('check', 0.95), 'Yours') : !ready ? h('span.pill', null, ic('lock', 0.95), `Level ${p.license.level}, ${fmtShort(p.license.cost)}`)
         : btn(`Buy for ${fmtShort(p.license.cost)}`, () => env.run(sim.buyLicense(p.id), {sound: 'stamp', text: `You can now order ${p.name}`}), {cls: 'go small', disabled: state.money < p.license.cost, snd: 'none'})));
   }
   return {
@@ -99,7 +99,7 @@ export function marketTab(env) {
   let view = 'goods', q = '', order = 'move';
   const move = (hist) => (hist.length > 1 ? hist.at(-1) / hist[Math.max(0, hist.length - 8)] - 1 : 0);
   function rows() {
-    if (view === 'goods') return PRODUCTS.filter((p) => !p.crafted && has(p.name, q)).map((p) => ({id: p.id, name: p.name, sub: state.licenses.includes(p.id) ? CATEGORY_NAMES[p.cat] : `Rank ${p.license.level} licence`, hist: env.history(p.id), price: sim.marketPrice(p.id), icon: () => env.porthole(p.id), click: state.licenses.includes(p.id) ? () => env.ui.openPrice({product: p.id}) : null}));
+    if (view === 'goods') return PRODUCTS.filter((p) => !p.crafted && has(p.name, q)).map((p) => ({id: p.id, name: p.name, sub: state.licenses.includes(p.id) ? CATEGORY_NAMES[p.cat] : `Level ${p.license.level} licence`, hist: env.history(p.id), price: sim.marketPrice(p.id), icon: () => env.porthole(p.id), click: state.licenses.includes(p.id) ? () => env.ui.openPrice({product: p.id}) : null}));
     // The binder can hold 864 different cards, so only the ones worth watching are listed until a search narrows it down.
     const own = Object.keys(state.cards).filter((k) => state.cards[k] > 0 && has(env.info(k).name, q)).map((k) => ({k, v: env.worth(k)})).sort((a, b) => b.v - a.v).slice(0, 60);
     return own.map(({k, v}) => ({id: k, name: env.info(k).name, sub: `${env.finish(env.info(k).finish)}, you own ${state.cards[k]}`, hist: sim.cardHistory({key: k, grade: null, uid: null}), price: v, icon: () => h('span', {style: {width: '2.1rem', 'justify-self': 'center'}}, env.cardPic(k, {w: 120, cls: 'card'}))}));

@@ -3,6 +3,7 @@ import {newGame} from '../core/state.js';
 import {createNav} from './nav.js';
 import {installMarket, roundPrice} from './market.js';
 import {installStock} from './stock.js';
+import {installBoxes} from './boxes.js';
 import {installCollection} from './collection.js';
 import {installWalk} from './walk.js';
 import {installCustomers} from './customers.js';
@@ -34,7 +35,7 @@ export function createSim({state, bus, rng, cards, me = null}) {
 
   S.nav = createNav(state);
   installFriends(S, me);
-  installEconomy(S); installMarket(S); installStock(S); installCollection(S); installWalk(S);
+  installEconomy(S); installMarket(S); installStock(S); installBoxes(S); installCollection(S); installWalk(S);
   installCustomers(S); installCheckout(S); installCrew(S); installCalendar(S); installDeals(S); installGoals(S);
   S.peopleLayoutChanged = () => { S.syncFurniture(); S.linesLayoutChanged(); S.customersLayoutChanged(); S.crewLayoutChanged(); };
   S.furnitureBusy = (f) => {
@@ -49,8 +50,9 @@ export function createSim({state, bus, rng, cards, me = null}) {
   function wake() {
     for (const f of state.furniture) S.normalise(f);
     for (const c of state.cartons.filter((q) => q.loose)) S.stowLoose(c);
-    for (const c of state.cartons) if (c.where === 'held') { const at = S.nav.nearest(c.x, c.z, 4) || {x: 4, z: 2.4}; delete c.by; delete c.who; delete c.open; Object.assign(c, {where: 'floor', rack: null, x: at.x, z: at.z}); }
+    for (const c of state.cartons) if (c.where === 'held') { const at = S.nav.nearest(c.x, c.z, 4) || {x: 4, z: 2.4}; delete c.by; delete c.who; delete c.open; Object.assign(c, {where: 'floor', rack: null, x: at.x, z: at.z}); S.perch(c); }
     state.cartons = state.cartons.filter((c) => c.kind === 'furniture' || c.qty > 0);
+    for (const c of state.cartons) if (c.where === 'floor' && c.y === undefined) S.perch(c);
     for (const bag of Object.values(state.bags)) for (const item of bag) S.returnItem(item, 0, -2);
     for (const load of Object.values(state.carry)) for (const s of load) if (s.qty > 0) S.returnStock(s.product, s.qty, 0, -2);
     state.bags = {}; state.carry = {};
@@ -85,8 +87,9 @@ export function createSim({state, bus, rng, cards, me = null}) {
     if ((slow += dt) >= 1) { slow = 0; S.balanceLines(); S.checkGoals(); }
   }
   sim.tick = (dt) => {
-    if (!(dt > 0) || state.phase === 'report') return;
-    for (let left = Math.min(dt, 5); left > 1e-9; left -= MAX_STEP) step(Math.min(left, MAX_STEP));
+    if (!(dt > 0)) return;
+    for (let left = Math.min(dt, 5); left > 1e-9; left -= MAX_STEP) { const d = Math.min(left, MAX_STEP); S.tickBoxes(d); if (state.phase !== 'report') step(d); }
+    if (state.phase === 'report') return;
     state.rngState = rng.state;
   };
 
@@ -149,7 +152,7 @@ export function createSim({state, bus, rng, cards, me = null}) {
 
     canRelocate() {
       const bonus = {footfall: 12, xp: 10, start: 60000 * (state.moves + 1), text: 'For good: 12% more visitors, 10% more XP and a bigger starting fund'};
-      const why = state.level < MOVE_RANK ? `Busier stations want a shop of rank ${MOVE_RANK}` : state.loan > 0 ? 'Pay off your loan first' : state.bills.rent + state.bills.power + state.bills.wages > 0 ? 'Pay your bills first' : state.phase === 'open' || state.phase === 'closing' ? 'Finish the day first' : null;
+      const why = state.level < MOVE_RANK ? `Busier stations want a shop of level ${MOVE_RANK}` : state.loan > 0 ? 'Pay off your loan first' : state.bills.rent + state.bills.power + state.bills.wages > 0 ? 'Pay your bills first' : state.phase === 'open' || state.phase === 'closing' ? 'Finish the day first' : null;
       return why ? {ok: false, reason: why, bonus} : {ok: true, reason: '', bonus};
     },
     // Start again on a busier station. Cards, slabs, crew, styles and records come along; the shop itself does not.
@@ -165,7 +168,7 @@ export function createSim({state, bus, rng, cards, me = null}) {
       const fresh = newGame({shopName: state.shopName, seed: state.seed}), shift = state.uid;
       for (const o of [...fresh.furniture, ...fresh.cartons]) o.uid += shift;
       state.moves++;
-      for (const k of ['minute', 'open', 'phase', 'xp', 'level', 'cleanliness', 'modules', 'licenses', 'prices', 'furniture', 'cartons', 'orders', 'event', 'bills', 'loan', 'dust']) state[k] = fresh[k];
+      for (const k of ['minute', 'open', 'phase', 'xp', 'level', 'cleanliness', 'modules', 'licenses', 'prices', 'furniture', 'cartons', 'orders', 'event', 'bills', 'loan', 'dust', 'reviews']) state[k] = fresh[k];
       Object.assign(state, {uid: shift + fresh.uid, money: fresh.money + can.bonus.start, rules: {}, fee: 300, contracts: [], ships: [], bags: {}, carry: {}, buzz: 1, day: state.day + 1});
       for (const e of state.crew) { e.task = 'rest'; e.worked = false; }
       for (const uid of oldF) bus.emit('furniture:remove', {uid});

@@ -8,48 +8,48 @@ import {CATEGORY_NAMES} from '../../data/products.js';
 import {FURN} from '../../data/furniture.js';
 import * as L from '../../core/layout.js';
 
+export const swatch = (s) => h('span.swatch', {style: {display: 'block', background: s.slot === 'trim' ? `linear-gradient(90deg,${s.colors[0]} 0 68%,${s.colors[1]} 0)` : `linear-gradient(115deg,${s.colors[0]} 0 48%,${s.colors[1]} 0 80%,${s.colors[2]} 0)`}});
+// The station from above, one button for each room and each free spot. `at` is the chosen one, pick(cell) chooses another.
+export function stationPlan({state, sim}, at, pick) {
+  const spots = sim.moduleQuote().spots, cells = [], every = [...state.modules, ...spots], xs = every.map((m) => m.cx), zs = every.map((m) => m.cz);
+  const x0 = Math.min(...xs, -2), x1 = Math.max(...xs, 2), z0 = Math.min(...zs, 0), z1 = Math.max(...zs, 2);
+  for (let cz = z1; cz >= z0; cz--) for (let cx = x0; cx <= x1; cx++) {
+    const m = L.moduleAt(state, cx, cz), free = spots.some((s) => s.cx === cx && s.cz === cz), key = `${cx}:${cz}`, on = at && at.cx === cx && at.cz === cz ? 'on' : '';
+    if (m) cells.push(h('button', {key, type: 'button', class: `${m.kind} ${on}`, onclick: () => pick({cx, cz}), 'aria-label': `${KIND[m.kind]}, column ${cx - x0 + 1}, row ${z1 - cz + 1}`}, cx === 0 && cz === 0 ? h('b', null, 'Front') : h('b', null, `${m.b ? 'B ' : ''}${m.kind === 'shop' ? 'Shop' : 'Stock'}`)));
+    else if (free) cells.push(h('button', {key, type: 'button', class: `free ${on}`, onclick: () => pick({cx, cz}), 'aria-label': `Free dock, column ${cx - x0 + 1}, row ${z1 - cz + 1}`}, ic('plus', 1)));
+    else cells.push(h('span.far', {key}));
+  }
+  return h('div.plan', {style: {'grid-template-columns': `repeat(${x1 - x0 + 1},minmax(0,1fr))`}}, cells);
+}
 const SLOT_NAMES = {wall: 'Walls', floor: 'Floor', trim: 'Trim'}, KIND = {shop: 'Shop floor', storage: 'Stock room'};
 export function shopTab(env) {
   const {state, sim} = env;
   let at = null, slot = 'wall', kind = 'shop';
   const same = (a, b) => a && b && a.cx === b.cx && a.cz === b.cz;
-  const swatch = (s) => h('span.swatch', {style: {display: 'block', background: s.slot === 'trim' ? `linear-gradient(90deg,${s.colors[0]} 0 68%,${s.colors[1]} 0)` : `linear-gradient(115deg,${s.colors[0]} 0 48%,${s.colors[1]} 0 80%,${s.colors[2]} 0)`}});
-
-  function plan() {
-    const q = sim.moduleQuote(), spots = q.spots, cells = [], xs = [...state.modules, ...spots].map((m) => m.cx), zs = [...state.modules, ...spots].map((m) => m.cz);
-    const x0 = Math.min(...xs, -2), x1 = Math.max(...xs, 2), z0 = Math.min(...zs, 0), z1 = Math.max(...zs, 2);
-    for (let cz = z1; cz >= z0; cz--) for (let cx = x0; cx <= x1; cx++) {
-      const m = L.moduleAt(state, cx, cz), free = spots.some((s) => s.cx === cx && s.cz === cz), c = {cx, cz}, key = `${cx}:${cz}`, on = same(at, c) ? 'on' : '';
-      if (m) cells.push(h('button', {key, type: 'button', class: `${m.kind} ${on}`, onclick: () => { at = c; env.redraw(); }, 'aria-label': `${KIND[m.kind]}, column ${cx - x0 + 1}, row ${z1 - cz + 1}`}, cx === 0 && cz === 0 ? h('b', null, 'Front') : h('b', null, `${m.b ? 'B ' : ''}${m.kind === 'shop' ? 'Shop' : 'Stock'}`)));
-      else if (free) cells.push(h('button', {key, type: 'button', class: `free ${on}`, onclick: () => { at = c; env.redraw(); }, 'aria-label': `Free dock, column ${cx - x0 + 1}, row ${z1 - cz + 1}`}, ic('plus', 1)));
-      else cells.push(h('span.far', {key}));
-    }
-    return {q, n: x1 - x0 + 1, grid: h('div.plan', {style: {'grid-template-columns': `repeat(${x1 - x0 + 1},minmax(0,1fr))`}}, cells)};
-  }
   function module(q) {
     const m = at && L.moduleAt(state, at.cx, at.cz);
     if (m) return h('div.box.stack.tight', {key: 'm'}, h('b', null, KIND[m.kind]), m.cx === 0 && m.cz === 0 ? h('p.sm.mut', null, 'The front module holds the entrance, so it always stays a shop.')
       : [h('p.sm.mut', {key: 'p'}, m.kind === 'shop' ? 'Customers walk here.' : 'Only you and your crew go in. Good for racks and cartons.'), btn(m.kind === 'shop' ? 'Turn into a stock room' : 'Turn into shop floor', () => env.run(sim.setModuleKind(m.cx, m.cz, m.kind === 'shop' ? 'storage' : 'shop'), {sound: 'place'}), {key: 'b', cls: 'small', snd: 'none'})]);
     const ready = state.level >= q.level, free = at && q.spots.some((s) => same(s, at));
     return h('div.box.stack.tight', {key: 'n'}, h('b', null, 'Dock a new module'), h('p.sm', null, `${fmtShort(q.cost)} once and ${fmt(q.rent)} rent a day. Six by six metres.`),
-      !ready ? h('span.pill', {style: {'justify-self': 'start'}}, ic('lock', 0.95), `Rank ${q.level}`) : !free ? h('p.sm.mut', null, 'Pick a dashed spot on the plan.')
+      !ready ? h('span.pill', {style: {'justify-self': 'start'}}, ic('lock', 0.95), `Level ${q.level}`) : !free ? h('p.sm.mut', null, 'Pick a dashed spot on the plan.')
         : [seg([['shop', 'Shop floor'], ['storage', 'Stock room']], kind, (v) => { kind = v; env.redraw(); }, 'Use as'), btn(`Dock it for ${fmtShort(q.cost)}`, () => { if (env.run(sim.buyModule(at.cx, at.cz, kind), {text: 'Module docked'})) { at = null; env.redraw(); } }, {cls: 'go small', disabled: state.money < q.cost, snd: 'none'})]);
   }
   function lot() {
     const q = sim.lotQuote(), ready = state.level >= q.level;
     if (q.owned || q.taken) return null;
     return h('div.box.stack.tight', {key: 'lot'}, h('b', null, 'Building B, next door on the right'), h('p.sm', null, `${fmtShort(q.cost)} once and ${fmt(q.rent)} rent a day. A stock room twelve metres long and four wide, with its own entrance and a door at the back of your right wall.`),
-      ready ? btn(`Rent it for ${fmtShort(q.cost)}`, () => env.run(sim.leaseLot(), {text: 'Building B is yours'}), {cls: 'go small', disabled: state.money < q.cost, snd: 'none'}) : h('span.pill', {style: {'justify-self': 'start'}}, ic('lock', 0.95), `Rank ${q.level}`));
+      ready ? btn(`Rent it for ${fmtShort(q.cost)}`, () => env.run(sim.leaseLot(), {text: 'Building B is yours'}), {cls: 'go small', disabled: state.money < q.cost, snd: 'none'}) : h('span.pill', {style: {'justify-self': 'start'}}, ic('lock', 0.95), `Level ${q.level}`));
   }
   function styleTile(s) {
     const own = state.stylesOwned.includes(s.id), on = state.style[s.slot] === s.id, locked = state.level < s.level;
     return h('div.tile', {key: s.id, class: `${on ? 'on' : ''} ${locked && !own ? 'dim' : ''}`}, swatch(s), h('span', null, h('b', null, s.name), h('small', null, s.appeal ? `+${s.appeal} appeal` : 'No appeal bonus')),
-      h('div.acts', null, on ? h('span.pill.mint', null, ic('check', 0.95), 'In use') : own ? btn('Use it', () => env.run(sim.setStyle(s.slot, s.id)), {cls: 'small', snd: 'none'}) : locked ? h('span.pill', null, ic('lock', 0.95), `Rank ${s.level}`)
+      h('div.acts', null, on ? h('span.pill.mint', null, ic('check', 0.95), 'In use') : own ? btn('Use it', () => env.run(sim.setStyle(s.slot, s.id)), {cls: 'small', snd: 'none'}) : locked ? h('span.pill', null, ic('lock', 0.95), `Level ${s.level}`)
         : btn(`Buy, ${fmtShort(s.cost)}`, () => { if (env.run(sim.buyStyle(s.id))) env.run(sim.setStyle(s.slot, s.id)); }, {cls: 'go small', disabled: state.money < s.cost, snd: 'none'})));
   }
   return {
     view() {
-      const {q, grid} = plan();
+      const q = sim.moduleQuote(), grid = stationPlan(env, at, (c) => { at = c; env.redraw(); });
       return h('div.pad.stack', {style: {height: '100%'}},
         h('div.stats', null, h('div.stat', null, h('small', null, 'Appeal'), h('b', null, String(Math.round(state.appeal))), h('small', null, 'People pay a little more in a nicer shop')), h('div.stat', null, h('small', null, 'Clean'), h('b', null, `${Math.round((state.cleanliness ?? 1) * 100)}%`), h('small', null, 'Moondust puts people off')), h('div.stat', null, h('small', null, 'Modules'), h('b', null, String(state.modules.length)), h('small', null, `${state.modules.filter((m) => m.kind === 'shop').length} open to customers`))),
         h('h3', null, 'Station plan'), h('div.cols', null, h('div.stack.tight', null, grid, h('span.sm.mut', null, 'The concourse is along the bottom edge.')), h('div.stack.tight', null, module(q), lot())),
@@ -74,7 +74,7 @@ export function crewTab(env) {
       skills(c, (k) => h('button.link', {type: 'button', 'data-snd': 'none', disabled: taught, style: taught ? {opacity: 0.4} : null, title: taught ? 'One lesson a day is enough' : `Teach ${SKILL_NAME[k].toLowerCase()} for ${fmt(c.wage * 3 * c.skills[k])}`, 'aria-label': `Train ${SKILL_NAME[k]} for ${fmt(c.wage * 3 * c.skills[k])}`, onclick: () => env.run(sim.train(c.id, k), {text: `${c.name} learned something`})}, fmtShort(c.wage * 3 * c.skills[k]))),
       h('div.acts', null, sure === c.id ? [btn('Let them go', () => { sure = null; env.run(sim.fire(c.id), {text: `${c.name} has left`, tone: 'info'}); }, {key: 'y', cls: 'bad small'}), btn('Keep them', () => { sure = null; env.redraw(); }, {key: 'n', cls: 'small'})] : [btn(c.boosted ? 'Bonus paid today' : `Bonus, ${fmt(c.boostCost)}`, () => env.run(sim.boost(c.id), {sound: 'coins', text: `${c.name} will work harder today`}), {key: 'b', cls: 'small', snd: 'none', disabled: c.boosted || c.task === 'rest' || state.money < c.boostCost, title: 'Faster and more skilled for the rest of today'}), btn('Let go', () => { sure = c.id; env.redraw(); }, {key: 'f', cls: 'small dark'})]));
   }
-  const applicant = (c) => { const locked = state.level < c.level; return h('div.tile', {key: c.id, class: locked ? 'dim' : ''}, h('div.row', null, env.portrait(c), h('span.grow', {style: {'min-width': 0}}, h('b', null, c.name), h('small', null, `${fmt(c.wage)} a day, carries ${plural(c.carry, 'carton')}`))), h('p.sm', null, c.blurb), skills(c), h('div.acts', null, locked ? h('span.pill', null, ic('lock', 0.95), `Rank ${c.level}`) : btn(`Hire for ${fmtShort(c.hire)}`, () => env.run(sim.hire(c.id), {text: `${c.name} joins the crew`}), {cls: 'go small', disabled: state.money < c.hire || state.crew.length >= MAX_CREW, snd: 'none'}))); };
+  const applicant = (c) => { const locked = state.level < c.level; return h('div.tile', {key: c.id, class: locked ? 'dim' : ''}, h('div.row', null, env.portrait(c), h('span.grow', {style: {'min-width': 0}}, h('b', null, c.name), h('small', null, `${fmt(c.wage)} a day, carries ${plural(c.carry, 'carton')}`))), h('p.sm', null, c.blurb), skills(c), h('div.acts', null, locked ? h('span.pill', null, ic('lock', 0.95), `Level ${c.level}`) : btn(`Hire for ${fmtShort(c.hire)}`, () => env.run(sim.hire(c.id), {text: `${c.name} joins the crew`}), {cls: 'go small', disabled: state.money < c.hire || state.crew.length >= MAX_CREW, snd: 'none'}))); };
   function rules() {
     const r = state.cardRefill, set = (x) => env.run(sim.setCardRefill(x));
     return h('div.box.stack.tight', null, toggle('Crew may put your cards up for sale', !!r, (v) => set(v ? {minValue: 50, maxValue: 1000, keepOne: true, markup: 5} : null), 'Someone on "Card tables" or "Use judgement" fills empty spots within these limits'),
@@ -84,13 +84,19 @@ export function crewTab(env) {
   }
   return {
     view() {
-      const all = sim.crewList(), hired = all.filter((c) => c.hired), rest = all.filter((c) => !c.hired);
-      return h('div.pad.stack', {style: {height: '100%'}},
+      const all = sim.crewList(), rest = all.filter((c) => !c.hired);
+      return h('div.pad.stack', {style: {height: '100%'}}, mineView(all), h('h3', null, 'Looking for work'), h('div.tiles', {style: {'--t': '16rem'}}, rest.map(applicant)));
+    },
+    // Only the people who already work here, for the phone, which lists applicants its own way.
+    mine: () => h('div.pad.stack', {style: {height: '100%'}}, mineView(sim.crewList())),
+  };
+  function mineView(all) {
+    const hired = all.filter((c) => c.hired);
+    return [
         h('div.row', null, h('h3.grow', null, `Your crew, ${hired.length} of ${MAX_CREW}`), hired.length > 0 && h('span.sm.mut', null, `${fmt(hired.reduce((n, c) => n + (c.task === 'rest' ? 0 : c.wage), 0))} in wages a day`)),
         hired.length ? h('div.tiles', {style: {'--t': '16rem'}}, hired.map(mine)) : none('crew', 'Nobody works here yet', 'A first helper can stock shelves while you serve, or serve while you stock.'),
-        hired.length > 0 && rules(), h('h3', null, 'Looking for work'), h('div.tiles', {style: {'--t': '16rem'}}, rest.map(applicant)));
-    },
-  };
+        hired.length > 0 && rules()];
+  }
 }
 
 export function eventsTab(env) {
@@ -106,7 +112,7 @@ export function eventsTab(env) {
     const now = state.event?.id || 'open', on = now === e.id, locked = state.level < e.level, short = seats() < e.seats;
     return h('div.tile', {key: e.id, class: `${on ? 'on' : ''} ${locked ? 'dim' : ''}`}, h('span', null, h('b', null, e.name), h('small', null, e.cost ? `${fmt(e.cost)} a day` : 'Free')), h('p.sm', null, e.text),
       h('div.row.wrap', {style: {gap: '.35rem'}}, Object.keys(e.cats).map((c) => h('span.pill', {key: c}, `More ${CATEGORY_NAMES[c]?.toLowerCase()}`)), e.tournament && h('span.pill.sun', {key: 't'}, `Prize ${fmtShort(e.tournament.prize)}`), e.seats > 0 && h('span.pill', {key: 's', class: short ? 'berry' : ''}, `${e.seats} seats`)),
-      h('div.acts', null, on ? h('span.pill.mint', null, ic('check', 0.95), state.event && state.event.day > state.day ? 'Tomorrow' : 'On today') : locked ? h('span.pill', null, ic('lock', 0.95), `Rank ${e.level}`) : btn('Host this', () => env.run(sim.setEvent(e.id), {sound: 'stamp', text: `${e.name} is on`}), {cls: 'small', snd: 'none', disabled: short || !!state.event?.on || state.phase === 'closing' || state.money < e.cost, title: short ? `You need ${e.seats} seats` : ''})));
+      h('div.acts', null, on ? h('span.pill.mint', null, ic('check', 0.95), state.event && state.event.day > state.day ? 'Tomorrow' : 'On today') : locked ? h('span.pill', null, ic('lock', 0.95), `Level ${e.level}`) : btn('Host this', () => env.run(sim.setEvent(e.id), {sound: 'stamp', text: `${e.name} is on`}), {cls: 'small', snd: 'none', disabled: short || !!state.event?.on || state.phase === 'closing' || state.money < e.cost, title: short ? `You need ${e.seats} seats` : ''})));
   }
   return {
     view() {

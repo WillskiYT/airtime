@@ -1,12 +1,13 @@
-// The phone: a home screen with an app for everything the shop needs. The apps are the pages the console and the notice board
-// show, laid out by the narrow rules in the stylesheet. While it is up the pointer is free to tap, and the legs keep walking,
+// The phone: a home screen with an app for everything the shop needs. Some apps have a page made for the phone (apps.js), some
+// show the same page as the console or the notice board, laid out narrow, and the big ones open the browser (web/index.js). While it is up the pointer is free to tap, and the legs keep walking,
 // so letters stay with the player, and arrows, digits and Enter work the screen too.
 import {h, clockText, plural} from './dom.js';
 import {btn, fmt, fmtShort, ic, meter} from './kit.js';
+import {createApps} from './apps.js';
 
 // id, name, icon, and the two colours of its tile. The digits 1 to 9 open the first nine.
-const PAGES = [['low', 'Restock', 'bell', '#ff7a59', '#d63a4a'], ['orders', 'Orders', 'orders', '#5aa0ff', '#2a5fd8'], ['furniture', 'Furniture', 'furniture', '#c79a6b', '#8a5a32'], ['prices', 'Prices', 'prices', '#4fd18b', '#17955a'],
-  ['licences', 'Licences', 'licences', '#a98bff', '#6742d6'], ['shop', 'Shop', 'shop', '#4cc9d6', '#177f98'], ['crew', 'Crew', 'crew', '#ffb74a', '#dd7a14'], ['bills', 'Bills', 'bills', '#8d99a8', '#525d6b'], ['market', 'Market', 'market', '#3a4250', '#161b24'],
+const PAGES = [['low', 'Restock', 'bell', '#ff7a59', '#d63a4a'], ['orders', 'Products', 'orders', '#4aa3ff', '#1f63d6'], ['prices', 'Prices', 'prices', '#4fd18b', '#17955a'], ['furniture', 'Furniture', 'furniture', '#ffd447', '#f0a800'],
+  ['shop', 'Renovate', 'hammer', '#4b4f57', '#17191d'], ['market', 'Price Guide', 'market', '#ff9a3d', '#e2620f'], ['crew', 'Hiring', 'crew', '#7fd0ff', '#2f93d8'], ['bills', 'Bills', 'bills', '#f0605a', '#b3231f'], ['reviews', 'Reviews', 'star', '#a77bff', '#5f2fc4'],
   ['goals', 'Goals', 'goals', '#ff86b0', '#cc3a79'], ['contracts', 'Contracts', 'contracts', '#e2c15a', '#a77d18'], ['events', 'Events', 'events', '#7f8cff', '#3f48c4']];
 const PHASE = {open: 'Open', closing: 'Closing up', report: 'Day done'};
 // The wallpaper: the view from the shop's own window, drawn flat.
@@ -16,6 +17,7 @@ const isText = (n) => n instanceof HTMLTextAreaElement || (n instanceof HTMLInpu
 
 export function createPhone(env) {
   const {state, sim, layer} = env, pages = env.stations.pages, want = new Map();
+  const apps = createApps(env);
   let page = 'home', at = 0, sent = 0, cur = null, spot = null;
 
   // Running low ------------------------------------------------------------------------------------------------------
@@ -34,7 +36,7 @@ export function createPhone(env) {
     return [
       h('div.scroll', {key: 'low'}, low.map((p, i) => { const s = env.stockOf(p.id), n = amount(p); return h('div.low', {key: p.id, class: i === at ? 'at' : '', onpointerdown: () => { at = i; env.redraw(); }}, h('span.n', null, h('b.cut', null, p.name), h('small', null, `${s.shelf} of ${s.room} on shelves`)), h('span.qty', null, h('button', {type: 'button', 'aria-label': `One carton less of ${p.name}`, 'data-snd': 'none', disabled: !n, onclick: () => set(p, n - 1)}, ic('minus', 0.9)), h('b', null, String(n)), h('button', {type: 'button', 'aria-label': `One carton more of ${p.name}`, 'data-snd': 'none', onclick: () => set(p, n + 1)}, ic('plus', 0.9)))); }),
         !low.length && h('div.none', null, ic('check', 1.8), h('b', null, sent ? `${plural(sent, 'carton')} ordered` : 'Shelves are covered'), h('span.sm', null, Number.isFinite(eta) ? eta > 60 ? `Delivery in ${Math.ceil(eta / 60)} min` : 'Delivery any moment' : 'Labelled shelves show up here below 60%.'))),
-      low.length > 0 && h('footer', {key: 'lowfoot'}, btn(short ? 'Not enough money' : l.length ? `Reorder, ${fmtShort(q?.total || 0)}` : 'Nothing picked', send, {cls: 'go', snd: 'none', disabled: !l.length || !q?.ok || short}))];
+      low.length > 0 && btn(short ? 'Not enough money' : l.length ? `Reorder, ${fmtShort(q?.total || 0)}` : 'Nothing picked', send, {key: 'send', cls: 'go', snd: 'none', disabled: !l.length || !q?.ok || short})];
   }
   function lowKey(e) {
     const low = list(), p = low[at], onButton = document.activeElement?.tagName === 'BUTTON' && layer.contains(document.activeElement);
@@ -45,7 +47,7 @@ export function createPhone(env) {
   }
 
   // Screen -----------------------------------------------------------------------------------------------------------
-  const badge = (id) => (id === 'low' ? list().length : pages[id]?.badge?.() || 0);
+  const badge = (id) => (id === 'low' ? list().length : env.web.has(id) ? env.web.badge(id) : pages[id]?.badge?.() || 0);
   const tile = (key, label, icon, a, b, n, run) => h('button.app', {key, type: 'button', 'aria-label': `${label}${n ? `, ${n} waiting` : ''}`, onclick: run},
     h('span.ico', {style: {'--a': a, '--b': b}}, ic(icon, 1.7), n > 0 && h('em', null, n > 99 ? '99' : n)), h('small', null, label));
   const app = ([id, label, icon, a, b]) => tile(id, label, icon, a, b, badge(id), () => go(id));
@@ -54,24 +56,26 @@ export function createPhone(env) {
     return h('div.hh-page.home', {key: 'home'}, h('div.wall', {'aria-hidden': 'true', html: WALL}),
       h('div.nowtime', null, h('b', null, clockText(state.minute)), h('span', null, `Day ${state.day}, ${(PHASE[state.phase] || 'Closed').toLowerCase()}`)),
       h('div.wid', null, h('div.row', null, h('span.grow', null, h('small', null, state.shopName), h('b.big', null, fmt(state.money))), h('span.num', null, h('small', null, 'Sold today'), h('b', null, fmtShort(t.revenue || 0)))),
-        h('div.row', null, h('small', null, `Rank ${state.level}`), meter(xp.t, '#ffc163'), h('small', null, `Rank ${state.level + 1}`))),
-      h('div.apps', null, by('furniture', 'licences', 'shop', 'crew', 'bills', 'market', 'goals', 'contracts', 'events'),
+        h('div.row', null, h('small', null, `Level ${state.level}`), meter(xp.t, '#ffc163'), h('small', null, `Level ${state.level + 1}`))),
+      h('div.apps', null, by('furniture', 'shop', 'market', 'crew', 'bills', 'reviews', 'goals', 'contracts', 'events'),
         tile('album', 'Album', 'book', '#e35d5d', '#8f2436', 0, () => env.ui.openBinder({})), tile('friends', 'Friends', 'people', '#58d6b4', '#1b8f86', 0, () => env.ui.openMenu('friends')), tile('settings', 'Settings', 'gear', '#9aa3ad', '#5b636d', 0, () => env.ui.openMenu('settings'))),
       h('div.dock', null, by('low', 'orders', 'prices'), tile('menu', 'Save', 'save', '#6fb7ff', '#3377d6', 0, () => env.ui.openMenu(sim.remote ? 'main' : 'save'))));
   }
   function view() {
-    const name = PAGES.find((p) => p[0] === page)?.[1];
-    return h('section.hh-phone', {role: 'dialog', 'aria-label': 'Phone', class: page === 'home' ? 'at-home' : ''},
+    const p = PAGES.find((x) => x[0] === page), app = apps[page], out = page === 'low' && lowView();
+    return h('section.hh-phone', {role: 'dialog', 'aria-label': 'Phone', class: page === 'home' ? 'at-home' : `app-${page}`, style: p && {'--a': p[3], '--b': p[4]}},
       h('div.status', {key: 'status'}, h('b', null, clockText(state.minute)), h('i.lens', {'aria-hidden': 'true'}), h('span', {'aria-hidden': 'true', html: SIGNAL})),
-      page !== 'home' && h('header', {key: 'head'}, h('button.back', {type: 'button', 'aria-label': 'Home screen', onclick: () => go('home')}, ic('left', 1.2)), h('b.grow', null, name), h('span.cash', null, fmt(state.money))),
-      page === 'home' ? homeView() : page === 'low' ? h('div.hh-page.lowpage', {key: 'p-low'}, lowView()) : h('div.hh-page', {key: `p-${page}`}, h('div', null, pages[page].view())),
-      h('button.bar-home', {key: 'bar', type: 'button', 'aria-label': page === 'home' ? 'Put the phone away' : 'Home screen', onclick: () => (page === 'home' ? env.shut('phone') : go('home'))}));
+      p && h('header', {key: `head-${page}`}, app ? app.hero() : h('div.hero.row', null, ic(p[2], 1.6), h('b.title.grow', null, p[1]), h('span.cash', null, fmt(state.money)))),
+      page === 'home' ? homeView() : out ? h('div.hh-page.lowpage', {key: 'p-low'}, out[0]) : h('div.hh-page', {key: `p-${page}`}, h('div', null, (app || pages[page]).view())),
+      page === 'home' ? h('button.bar-home', {key: 'bar', type: 'button', 'aria-label': 'Put the phone away', onclick: () => env.shut('phone')})
+        : h('footer', {key: 'foot'}, out ? out[1] : app?.foot?.(), h('button.quit', {type: 'button', 'aria-label': 'Home screen', onclick: () => go('home')}, ic('cross', 1.5))));
   }
   function go(id) {
     if (id === page) return;
+    if (env.web.has(id)) { env.web.open(id); return; }
     page = id; place(null); spot = null;
     if (layer.contains(document.activeElement)) document.activeElement.blur();
-    pages[id]?.enter?.();
+    (apps[id] || pages[id])?.enter?.();
     env.audio.play('key', {n: 3}); env.redraw();
     const el = layer.querySelector('.hh-phone .hh-page'); if (el) { el.classList.remove('in'); void el.offsetWidth; el.classList.add('in'); }
     for (const n of layer.querySelectorAll('.hh-phone .hh-page *')) if (n.scrollTop) n.scrollTop = 0;
@@ -98,7 +102,7 @@ export function createPhone(env) {
   const shown = (n) => { const s = scroller(n); if (!s) return true; const a = area(n), b = area(s); return a.bottom <= b.bottom + 4 && a.y >= b.y - 4; };
   function roll(el, dy) { if (!el || !dy) return false; const y = el.scrollTop; el.scrollTop += dy * el.clientHeight * 0.5; return Math.abs(el.scrollTop - y) > 1; }
   function move(dx, dy) {
-    const all = [...layer.querySelectorAll('.hh-phone .hh-page :is(button,select,input)')].filter((n) => !n.disabled && seen(n) && !n.matches('.step input')), act = document.activeElement;
+    const all = [...layer.querySelectorAll('.hh-phone :is(.hh-page,header,footer) :is(button,select,input)')].filter((n) => !n.disabled && seen(n) && !n.matches('.step input')), act = document.activeElement;
     const from = all.includes(act) ? act : all.includes(cur) ? cur : null;
     if (!from) {
       const near = spot && all.map((n) => { const r = area(n); return [n, Math.hypot(r.x - spot.x, r.y - spot.y)]; }).sort((a, b) => a[1] - b[1])[0]?.[0];
@@ -151,8 +155,9 @@ export function createPhone(env) {
   const phone = {
     has: (id) => PAGES.some((p) => p[0] === id),
     open(id = 'home') {
+      if (env.web.has(id)) return env.web.open(id);
       if (env.isOpen('phone')) return go(id);
-      page = id; at = 0; sent = 0; cur = spot = null; want.clear(); env.price.set(null); pages[id]?.enter?.();
+      page = id; at = 0; sent = 0; cur = spot = null; want.clear(); env.price.set(null); (apps[id] || pages[id])?.enter?.();
       env.open('phone', {label: 'Phone', on: 'phone', prop: true, walk: true, min: [21, 40], grow: true, view, key, rate: 2, sound: 'lift'});
     },
     toggle() { if (env.isOpen('phone')) env.shut('phone'); else phone.open(); },

@@ -1,14 +1,14 @@
 // Shop geometry shared by simulation, player and renderer. Pure functions of state, no three.js.
 // The shop is a set of 6 m modules on a grid. Module (cx, cz) covers x in [cx*6-3, cx*6+3], z in [-(cz+1)*6, -cz*6].
 // Row cz = 0 faces the station concourse (z > 0). The entrance is centred on x = 0, z = 0.
-import {FURN} from '../data/furniture.js';
+import {FURN, CARTON} from '../data/furniture.js';
 
 export const CELL = 6, WALL = 0.16, WALL_H = 3.2, DOOR_W = 2.2, GATE_W = 1.8;
 export const GRID = {minX: -2, maxX: 2, minZ: 0, maxZ: 3};              // 20 possible modules
 // Building B is the unit to the right: columns above zero, walled off from the shop. It has its own entrance from the
-// concourse, at the shop's end, and one door through the wall between them, near the back. It is always one open room. Modules that belong to it carry `b: true`.
+// concourse, in the middle of its front, and one door through the wall between them, near the back. It is always one open room. Modules that belong to it carry `b: true`.
 // It is one column, narrower than the shop's modules: x0 to x1.
-export const LOT = {cx: 1, x0: CELL / 2, x1: CELL / 2 + 4, w: 4, start: [[1, 0], [1, 1]], link: {cz: 1, from: 0.75, to: 1.9}, front: {x: 4.1, w: 1.15}};
+export const LOT = {cx: 1, x0: CELL / 2, x1: CELL / 2 + 4, w: 4, start: [[1, 0], [1, 1]], link: {cz: 1, from: 0.75, to: 1.9}, front: {x: CELL / 2 + 2, w: 1.15}};
 LOT.door = {x: CELL / 2, z: -(LOT.link.cz + 1) * CELL + (LOT.link.from + LOT.link.to) / 2, w: LOT.link.to - LOT.link.from};
 // Where building B's street door sits along its front: at the shop's end.
 export const frontGap = () => ({from: LOT.front.x - LOT.front.w / 2 - LOT.x0, to: LOT.front.x + LOT.front.w / 2 - LOT.x0});
@@ -17,6 +17,7 @@ export const hasLot = (state) => state.modules.some((m) => m.b);
 export const lotTaken = (state) => state.modules.some((m) => m.cx > 0 && !m.b);
 export const CONCOURSE = {x0: -18, x1: 18, z0: 0, z1: 9};
 export const PAD = {x: 7.4, z: 2.6, w: 3.2, d: 2.4};                    // delivery pad on the concourse
+export const BENCHES = [-13.5, -4.5, 4.5, 13.5], BINS = [-9, 9];          // x of what stands along the window, z = 8.2
 export const SPAWN = {x: 0, z: 3.2, yaw: 0};                            // yaw 0 looks toward -z (into the shop)
 // Built-in stations that replace menus. They hang on walls nothing else can use, so they exist in every shop and every save.
 //   x, y, z = centre of the face you look at; heading = way it faces (0 = +z); w, h = size of that face
@@ -27,6 +28,11 @@ export const FIXTURES = [
 ];
 export const FIXTURE = Object.fromEntries(FIXTURES.map((f) => [f.id, f]));
 export const TURN = Math.PI / 2;
+// Where a carton on the floor stands: its centre and its turn as a quaternion. One set down by hand gets a slight random turn.
+export function cartonPose(c) {
+  const a = c.rot * TURN / 2 + ((c.uid * 11) % 7 - 3) * 0.011;
+  return {x: c.x, y: (c.y || 0) + CARTON[1] / 2, z: c.z, q: c.q || [0, Math.sin(a), 0, Math.cos(a)]};
+}
 
 export const moduleKey = (cx, cz) => `${cx},${cz}`;
 export const moduleAt = (state, cx, cz) => state.modules.find((m) => m.cx === cx && m.cz === cz) || null;

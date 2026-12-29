@@ -6,7 +6,7 @@
 //          'ask'   runs at the host only and its answer is needed, so the friend's call returns a promise
 const c = (need, how) => ({need, how});
 export const COMMANDS = {
-  pickUp: c(null, 'now'), putDown: c(null, 'now'), toRack: c(null, 'now'), fromRack: c(null, 'now'), recycle: c(null, 'now'),
+  pickUp: c(null, 'now'), putDown: c(null, 'now'), throwBox: c(null, 'now'), toRack: c(null, 'now'), fromRack: c(null, 'now'), recycle: c(null, 'now'),
   stockSlot: c(null, 'now'), unstockSlot: c(null, 'now'), clearSlot: c(null, 'now'), clean: c(null, 'now'),
   takePacks: c(null, 'tell'), openBox: c(null, 'now'),
   manCounter: c(null, 'tell'), scan: c(null, 'tell'), charge: c(null, 'tell'), giveChange: c(null, 'tell'),
@@ -32,7 +32,7 @@ export const SWITCHES = [
 export const DEFAULTS = {rip: true, money: false, prices: false, layout: false};
 const WORDS = {rip: 'rip packs', money: 'spend the shop\'s money', prices: 'change prices', layout: 'move furniture', host: 'do that'};
 
-export const PLAYERS = 4, PROTOCOL = 3, NAME_MAX = 18;
+export const PLAYERS = 4, PROTOCOL = 5, NAME_MAX = 18;
 export const pick = (o, keys) => Object.fromEntries(keys.map((k) => [k, o[k]]));
 
 // Why this friend may not run this command, or null when they may.

@@ -110,7 +110,7 @@ export function createBinder(env) {
         h('div.box', null, h('div.kv', {style: {'grid-template-columns': 'minmax(0,1fr) auto auto'}}, h('b', {key: 'h'}, 'At least one'), h('b', {key: 'h1'}, 'Booster'), h('b.num', {key: 'h2'}, 'Prism'), rows.flatMap((r, i) => [h('span', {key: `${r.id}l`, style: {'text-align': 'left', 'font-weight': 400}}, r.label), h('span.num', {key: `${r.id}a`, style: {'font-weight': 400}}, say(a[i].chance)), h('span.num', {key: `${r.id}b`, style: {'font-weight': 400}}, say(b[i].chance))]))),
         h('div.box.stack.tight', null, h('b', null, 'Grades'), h('p.sm', null, 'A copy has its grade before you send it. The lab only reveals it, and no service changes it.'),
           h('div.chart', {style: {height: '6.5rem'}}, cards.GRADE_ODDS.slice(1).map((c, i) => h('div', {key: String(i)}, h('span', null, pct(c)), h('i', {style: {'--v': pct(c / 0.24)}}))),), h('div.row', {style: {gap: '.35rem'}}, cards.GRADE_ODDS.slice(1).map((_, i) => h('b.sm', {key: String(i), style: {flex: 1, 'text-align': 'center'}}, i + 1))))),
-      h('p.sm.mut', null, 'All odds are per pack and the same for every set. Your rank, your money and the time of day never change them.'));
+      h('p.sm.mut', null, 'All odds are per pack and the same for every set. Your level, your money and the time of day never change them.'));
   }
   function spareUp() {
     const cap = job?.max ?? 600;

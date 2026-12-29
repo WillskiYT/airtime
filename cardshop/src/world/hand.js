@@ -89,7 +89,7 @@ export function createHand({camera, state, contents, productTex, labelTex, decal
     desk.position.set(p.x * k * z, (1 - e) * -0.42, -z); desk.rotation.set(-(1 - e) * 0.7, 0, 0); desk.scale.setScalar(s); desk.updateMatrixWorld();
   }
   return {
-    root, get held() { return held; }, carton,
+    root, wind: 0, get held() { return held; }, carton,
     set(h) { held = h || null; key = ''; rise = 0; },
     refresh() { key = ''; },
     prop(name) { want = PAGE[name] ? name : null; },
@@ -105,9 +105,9 @@ export function createHand({camera, state, contents, productTex, labelTex, decal
       lastYaw = yaw; lastPitch = pitch; rise = Math.min(1, rise + dt * 5);
       sway += (Math.max(-0.14, Math.min(0.14, dy * 1.6)) - sway) * (1 - Math.exp(-9 * dt));
       const box = !!c && !c.loose, [x, y, z, rx, ry, rz] = POSE[c?.loose ? 'fan' : held.type], e = 1 - (1 - rise) ** 3, b = moving ? Math.sin(t * 9) : 0;
-      root.position.set(x + sway * 0.35 + b * 0.006, y - (1 - e) * 0.4 + Math.abs(b) * 0.009 - Math.max(-0.05, Math.min(0.05, dp)) * 0.4, z);
+      root.position.set(x + sway * 0.35 + b * 0.006, y - (1 - e) * 0.4 + Math.abs(b) * 0.009 - Math.max(-0.05, Math.min(0.05, dp)) * 0.4 + this.wind * 0.1, z + this.wind * 0.17);
       root.scale.setScalar(box ? 0.82 : 1);
-      root.rotation.set(rx + Math.sin(t * 1.4) * 0.004, ry + sway * 0.5, rz);
+      root.rotation.set(rx + Math.sin(t * 1.4) * 0.004 + this.wind * 0.2, ry + sway * 0.5, rz);
     },
   };
 }

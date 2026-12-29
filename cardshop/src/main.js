@@ -82,25 +82,28 @@ function startGame(state, slot, renderer, joined = null) {
     const p = player.pose(), c = player.held();
     return {kind: 'mate', look: {seed: state.createdAt % 60000 || 1, species: 'people', colors: null, scale: 1}, x: p.x, z: p.z, heading: p.h, anim: p.a, speed: 0, bag: [], dusty: 0, bubble: opening.active ? {icon: 'cards', text: ''} : null, seated: null, patience: 1, hauls: c ? [c.uid] : []};
   };
-  async function room() {
-    const r = await openRoom((line) => coop.net?.open(line), (text) => { coop.trouble = text; ui.refresh(); });
-    rooms.push(r); coop.link = r.link;
+  // The link stays the same for as long as the shop takes friends, also after a refresh or the next day. It is kept in this
+  // browser and not in the save, because saves are copied and handed on.
+  const roomKey = () => `room:${state.netId}`;
+  async function room(code) {
+    const r = await openRoom((line) => coop.net?.open(line), (text) => { coop.trouble = text; ui.refresh(); }, code || undefined);
+    rooms.push(r); coop.link = r.link; store.set(roomKey(), r.code);
   }
-  async function openShop() {
+  async function openShop(code) {
     if (coop.busy || coop.net) return;
     coop.busy = true; coop.error = ''; ui.refresh();
-    try { coop.net = createHost({state, sim, bus, name: settings.playerName || 'Host', me: myPose, onChange: () => ui.refresh()}); await room(); }
+    try { coop.net = createHost({state, sim, bus, name: settings.playerName || 'Host', me: myPose, onChange: () => ui.refresh()}); await room(typeof code === 'string' ? code : ''); }
     catch (err) { coop.net?.close(); coop.net = null; coop.error = err.message; }
     coop.busy = false; ui.refresh();
   }
   function closeShop() {
-    coop.net?.close(); coop.net = null; coop.link = coop.trouble = '';
+    coop.net?.close(); coop.net = null; coop.link = coop.trouble = ''; store.del(roomKey());
     setTimeout((all) => { for (const r of all) r.close(); }, 600, rooms.splice(0));      // long enough for the goodbye to arrive
     ui.refresh();
   }
   // Someone who was removed must not walk back in under a new name, so the old link stops working too.
   async function kick(id) {
-    coop.net.kick(id); rooms.at(-1)?.retire(); coop.link = '';
+    coop.net.kick(id); rooms.at(-1)?.retire(); coop.link = ''; store.del(roomKey());
     try { await room(); } catch (err) { coop.link = 'No link right now'; coop.trouble = err.message; }
     ui.refresh();
   }
@@ -124,10 +127,14 @@ function startGame(state, slot, renderer, joined = null) {
   player = createPlayer({canvas, state, sim, bus, world, ui, audio, settings, actions});
 
   if (joined) {
+    // Everyone starts at the front door. Step to a free spot beside whoever stands there already.
+    const near = (joined.first.m || []).filter((m) => m.id !== `mate:${joined.id}`); for (const dx of [0, 1.3, -1.3, 2.6, -2.6]) if (!near.some((m) => Math.hypot(m.x - player.me.x - dx, m.z - player.me.z) < 1)) { player.me.x += dx; break; }
     const said = {x: 0, z: 0, h: 0, a: 'idle'};
     coop.net = createGuest({joined, state, sim, bus, onEnd: (reason) => { if (over) return; coop.net.live = false; player.freeze(true); ui.ended(reason); },
       me: () => { const p = player.pose(); return Object.assign(said, {x: +p.x.toFixed(3), z: +p.z.toFixed(3), h: +p.h.toFixed(3), a: p.a, b: opening.active ? 'cards' : undefined}); }});
     coop.net.changed = () => ui.refresh();
+  } else if (state.netId && store.get(roomKey())) {
+    openShop(store.get(roomKey())).then(() => { if (coop.link) ui.toast('Your invite link works again. Friends can join', 'info'); else ui.toast('Your invite link is not working right now. Open Play with friends to try again', 'warn'); });
   }
 
   function resize() {
@@ -189,6 +196,9 @@ function startGame(state, slot, renderer, joined = null) {
 
 // Connect to a friend's shop. A key kept in this browser finds your binder again next time.
 const join = async (code, name) => enter(await joinRoom(code), {name, tokenFor: (shop) => store.get(`friend:${shop}`), keepToken: (shop, key) => store.set(`friend:${shop}`, key)});
+
+// An invite link opened in a tab that already shows the game changes only the part behind the #, which loads nothing by itself.
+addEventListener('hashchange', () => { if (readCode(location.hash)) location.reload(); });
 
 async function boot() {
   let renderer;

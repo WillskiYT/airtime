@@ -48,12 +48,12 @@ export function createFriends(env) {
   function hostPage() {
     if (!coop.link) return h('div.stack', {key: 'off'},
       h('p', null, `Up to ${PLAYERS} people can run this shop together. You share the money and the stock. Everyone keeps their own card binder.`), nameBox(),
-      h('p.sm.mut', null, 'Your friends connect to this computer, so the shop is open to them while you play. A free outside service, PeerJS, introduces your browsers. It and the people you invite can see your internet address.'),
+      h('p.sm.mut', null, 'Your friends connect to this computer, so the shop is open to them while you play. Free outside services introduce your browsers (PeerJS), and carry sealed messages between them when your networks refuse a direct line (shiftr.io, EMQX, HiveMQ). They and the people you invite can see your internet address.'),
       coop.error && h('p.sm.loss', {role: 'alert'}, coop.error),
       h('div.row', null, btn(coop.busy ? 'Making the link' : 'Make an invite link', () => coop.start(), {cls: 'go', ic: 'people', disabled: coop.busy, focus: true})));
     const list = coop.net.friends().sort((a, b) => b.here - a.here);
     return h('div.stack', {key: 'on'},
-      h('p', null, 'Send this link to your friends. It works until you leave or stop.'),
+      h('p', null, 'Send this link to your friends. It works whenever you have this shop open, until you press Stop.'),
       h('div.row', null, h('input.link.grow', {type: 'text', readonly: true, value: coop.link, 'aria-label': 'Invite link', onfocus: (e) => e.target.select()}), btn('Copy', copy, {cls: 'go', ic: 'copy'})),
       (copied || coop.trouble) && h('b.sm', {role: 'status'}, coop.trouble || copied),
       list.length ? h('div.stack.tight', {key: 'l'}, h('p.sm.mut', null, 'Everyone can stock, serve and clean. You choose the rest for each friend.'), list.map(friend)) : h('p.sm.mut', {key: 'l0'}, 'Nobody has joined yet. Friends you let in show up here.'),

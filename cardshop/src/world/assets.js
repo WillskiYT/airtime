@@ -1,10 +1,10 @@
-// Downloads the people and the surface scans. Everything is optional: whatever fails to arrive is replaced by a plain
+// Downloads the people, the surface scans and the sky. Everything is optional: whatever fails to arrive is replaced by a plain
 // stand-in, so the shop always opens. See assets/LICENSES.md for where each file comes from.
 import {LAYER_NAMES, setSurfaces} from './material.js';
 import {openPeople} from './people.js';
 
-const ABOUT = 11.3e6;                                                       // total download in bytes, for the progress bar
-const store = {people: null, started: null};
+const ABOUT = 13.2e6;                                                       // total download in bytes, for the progress bar
+const store = {people: null, sky: null, started: null};
 export const loaded = store;
 
 export function preload(onProgress = () => {}) { return (store.started ||= run(onProgress)); }
@@ -29,6 +29,7 @@ async function run(onProgress) {
 
   const meta = Promise.all([safe('people/people.json', async (p) => JSON.parse(new TextDecoder().decode(await bytes(p)))), safe('people/people.bin', bytes)]);
   const scans = Promise.all(LAYER_NAMES.flatMap((k) => [`surface/${k}.webp`, `surface/${k}_n.webp`]).map((p) => later(() => safe(p, image))));
+  const space = Promise.all([later(() => safe('sky/milkyway.webp', image)), later(() => safe('sky/stars.bin', bytes))]).then(([map, stars]) => { store.sky = {map, stars}; });
   const folk = meta.then(([json, bin]) => {
     if (!json || !bin) return;
     store.people = openPeople(json, bin);
@@ -37,7 +38,7 @@ async function run(onProgress) {
   await Promise.race([meta, new Promise((r) => setTimeout(r, 50))]);
   const work = () => Promise.all(Array.from({length: 6}, next));
   await work(); await meta; await new Promise((r) => setTimeout(r)); await work();
-  const maps = await scans; await folk;
+  const maps = await scans; await folk; await space;
 
   // Pack the scans into two texture stacks. A missing one becomes its own average.
   const S = 1024, SN = 512, color = new Uint8Array(S * S * 4 * LAYER_NAMES.length).fill(188), normal = new Uint8Array(SN * SN * 4 * LAYER_NAMES.length);

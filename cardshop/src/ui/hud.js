@@ -3,7 +3,7 @@ import {h, render, clockText} from './dom.js';
 import {fmt, keycap, meter, ic} from './kit.js';
 
 export function createHud(env) {
-  const {layer, state, sim, bus, tutorial} = env, {opens, closes} = sim.clockInfo();
+  const {layer, state, sim, bus, tutorial} = env;
   const make = (cls) => { const n = document.createElement('div'); n.className = cls; return n; };
   const hud = make('hh-hud'), quiet = make('hh-hud'), aim = make('hh-hud'), toasts = make('hh-toasts');
   toasts.setAttribute('role', 'status'); toasts.setAttribute('aria-live', 'polite');
@@ -45,15 +45,14 @@ export function createHud(env) {
   function draw() {
     const xp = env.xp(), open = state.phase === 'open' ? 'open' : state.phase === 'closing' ? 'closing' : '', ship = shipLine();
     render(quiet,
-      h('div.hh-till.plate', null, h('span.cash', null, fmt(state.money)), h('span', null, `Day ${state.day}`), h('span.hh-rank', null, `Rank ${state.level}`, meter(xp.t, 'var(--amber)'))),
+      h('div.hh-till.plate', null, h('span.hh-rank', null, `Shop level ${state.level}`, meter(xp.t, '#4fc3ff')), h('span.cash', null, fmt(state.money))),
       delta && h('div.hh-delta', {key: `d${delta.id}`, class: delta.v > 0 ? 'up' : 'down'}, `${delta.v > 0 ? '+' : ''}${fmt(delta.v)}`),
-      h('div.hh-dial.plate', null, h('span.time', null, h('span.state', {class: open}, WORD[state.phase] || 'Closed'), h('b', null, clockText(state.minute))), ship && h('span.ship.cut', {style: {display: 'block'}}, ship),
-        meter((state.minute - opens) / (closes - opens), '#8b9092')),
+      h('div.hh-dial.plate', null, h('span.time', null, h('b', null, `Day ${state.day}`), h('b', null, clockText(state.minute))), h('span.state', {class: open}, WORD[state.phase] || 'Closed'), ship && h('span.ship.cut', {style: {display: 'block'}}, ship)),
       h('div.hh-side', null, tutorial.coach(), goalPlate()),
       env.counter?.hint(),
       env.canFinish() && !env.panelOpen() && !env.counter?.active && h('div.hh-callout.plate', null, 'The shop is empty', keycap('Enter'), 'Finish the day'),
       state.phase === 'report' && !env.panelOpen() && !env.counter?.active && h('div.hh-callout.plate', null, `Day ${state.day} is done`, !env.sim.remote && keycap('Enter'), env.sim.remote ? 'Waiting for the host' : `Start day ${state.day + 1}`),
-      rankUp && h('div.hh-rankup', {key: `r${rankUp.level}`, role: 'status'}, h('h2', null, `Rank ${rankUp.level}`),
+      rankUp && h('div.hh-rankup', {key: `r${rankUp.level}`, role: 'status'}, h('h2', null, `Level ${rankUp.level}`),
         rankUp.unlocks.length > 0 && h('p', null, `New: ${rankUp.unlocks.slice(0, 4).map(nameOf).filter(Boolean).join(', ')}${rankUp.unlocks.length > 4 ? ` and ${rankUp.unlocks.length - 4} more` : ''}`)));
   }
   function drawAim() {
@@ -63,10 +62,11 @@ export function createHud(env) {
       cross && p && h('div.hh-prompt.plate', null, h('div.t', null, p.title), p.detail && h('div.d', null, p.detail), p.price && h('div.p', null, p.price),
         p.keys?.length > 0 && h('div.hh-keys', null, p.keys.map((k) => h('span', {key: k.key + k.label}, keycap(k.key), k.label)))),
       held && h('div.hh-held.plate', null, h('span', null, h('b', null, held.title), held.detail && h('span.sm', {style: {color: 'var(--mute)', display: 'block'}}, held.detail)),
+        held.power != null && h('div.hh-power', {key: 'power', class: held.power >= 1 ? 'full' : ''}, meter(held.power, held.power >= 1 ? '#ff7a3c' : '#ffd15c')),
         held.keys?.length > 0 && h('div.hh-keys', null, held.keys.map((k) => h('span', {key: k.key + k.label}, keycap(k.key), k.label)))),
       cross && !p && !env.isOpen('phone') && lockHint > 1.2 && !env.panelOpen() && !env.counter?.active && h('div.hh-hint.plate', null, env.noLock() ? 'Drag to look around' : 'Click to look around'));
   }
-  const sig = (o) => (o ? `${o.title}|${o.detail}|${o.price}|${(o.keys || []).map((k) => k.key + k.label).join()}` : '');
+  const sig = (o) => (o ? `${o.title}|${o.detail}|${o.power}|${o.price}|${(o.keys || []).map((k) => k.key + k.label).join()}` : '');
   window.addEventListener('mousemove', (e) => { if (e.buttons && !env.panelOpen()) dragged = true; });
 
   let t = 0, hintShown = false;

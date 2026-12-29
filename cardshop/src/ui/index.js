@@ -1,11 +1,13 @@
 // The interface: HUD, panel stack, keyboard rules, and one opener per panel. Everything here is DOM over the shop canvas.
 import css from './style.css';
+import webCss from './web.css';
 import {render, h} from './dom.js';
 import {createKit, fmt, fmtShort, ic} from './kit.js';
 import {createHud} from './hud.js';
 import {createTutorial} from './tutorial.js';
 import {createStations} from './stations.js';
 import {createPhone} from './phone.js';
+import {createWeb} from './web/index.js';
 import {fitPanel} from './fit.js';
 import {createCounter} from './counter.js';
 import {createBinder} from './binder.js';
@@ -20,7 +22,7 @@ import {title} from './title.js';
 export function injectStyle() {
   if (document.getElementById('hh-css')) return;
   const s = document.createElement('style');
-  s.id = 'hh-css'; s.textContent = css;
+  s.id = 'hh-css'; s.textContent = css + webCss;
   document.head.append(s);
 }
 const FOCUS = 'button:not(:disabled),input:not(:disabled),select,textarea,[tabindex="0"]';
@@ -42,6 +44,7 @@ export function createUI(ctx) {
   //   view() -> vnodes   label   close()   pause: stops the shop clock
   //   key(e) -> true when the panel used the key   solid: clicking outside does not close it   rate: redraws per second
   //   on: name of the object in the shop the page is laid onto   min: its smallest size in rem, grow: scale it up instead of giving it more room   prop: the object is held, so raise it
+  //   tab: the panel uses the Tab key itself
   //   walk: held in one hand, the player keeps walking   near: a note beside a person, moved by place()   wheel(e)
   env.open = (name, o) => {
     for (const x of [...stack]) if (x.walk && x.name !== name) shut(x, true);
@@ -136,7 +139,7 @@ export function createUI(ctx) {
 
   const counter = env.counter = createCounter(env), binder = createBinder(env), offer = createOffer(env);
   env.price = createPrice(env);
-  const stations = env.stations = createStations(env), phone = createPhone(env);
+  const stations = env.stations = createStations(env), web = env.web = createWeb(env), phone = createPhone(env);
   const bench = createBench(env), bot = createBot(env), report = createReport(env), friends = env.friends = createFriends(env), menu = createMenu(env);
 
   // Things worth saying out loud -------------------------------------------------------------------------------------
@@ -167,7 +170,7 @@ export function createUI(ctx) {
     if (e.code === 'Enter' && e.repeat && !typing(e.target)) { e.preventDefault(); e.stopPropagation(); return; }   // holding Enter presses a button once
     if (top.walk) { if (top.key?.(e)) { e.preventDefault(); e.stopPropagation(); } return; }   // the rest still moves the player
     if (e.code === 'Escape') { e.preventDefault(); if (!e.repeat && !top.key?.(e)) shut(top); }
-    else if (e.code === 'Tab') trap(e, top);
+    else if (e.code === 'Tab' && !top.tab) trap(e, top);
     else if (top.key?.(e)) e.preventDefault();
     e.stopPropagation();
   }
@@ -194,18 +197,19 @@ export function createUI(ctx) {
       for (const p of [...stack]) if (due || (p.rate && p.t > 1 / p.rate)) { p.t = 0; p.draw(); }
       if (due) { dirty = false; wait = 0; }
     },
+    phoneHome: () => { if (!stack.length) phone.open(); },
     blocking: () => env.panelOpen(), phoneUp: () => env.isOpen('phone'),
     // A held page is still on its way up for a moment, and the shop has to keep moving for that.
     paused: () => stack.some((p) => p.pause && !(p.on && !p.fit?.on && p.fit?.t < 0.7)),
     prompt: (p) => hud.prompt(p), held: (o) => hud.held(o), toast: (text, tone) => hud.toast(text, tone), crosshair: (on) => hud.crosshair(on),
     openStation: (id) => stations.open(id),
     // Without a page this raises or lowers the phone. A page opens on the phone when it is up or the hands are free;
-    // over another panel, or when the phone has no app for it, it is shown flat.
-    openTablet: (tab) => (!tab ? phone.toggle() : inHand(tab) ? phone.open(tab) : stations.page(tab)), openBinder: (o = {}) => binder.open(o),
+    // over another panel, or when the phone has no app for it, it is shown flat. Websites always fill the screen.
+    openTablet: (tab) => (!tab ? phone.toggle() : web.has(tab) ? web.open(tab) : inHand(tab) ? phone.open(tab) : stations.page(tab)), openBinder: (o = {}) => binder.open(o),
     openPrice: (target) => { ui.openTablet('prices'); env.price.set(target); env.redraw(); env.layer.querySelector('.pricebox')?.focus(); },
     openCounter: (uid) => counter.open(uid), openOffer: (id) => offer.open(id), openBench: (uid) => bench.open(uid), openBot: (uid) => bot.open(uid),
     openReport: (r) => report.open(r), openMenu: (view) => menu.open(view), refresh: () => env.redraw(), ended: (reason) => friends.ended(reason),
-    close() { counter.close(); while (stack.length) shut(stack.at(-1)); },
+    close() { counter.close(); web.leave(); while (stack.length) shut(stack.at(-1)); },
     dispose() { window.removeEventListener('keydown', onKey, true); window.removeEventListener('wheel', onWheel, true); layer.remove(); },
   };
   env.ui = ui;

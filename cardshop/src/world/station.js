@@ -7,14 +7,14 @@ import {Geo, rgb, split} from './build.js';
 import {surface, LEVEL} from './material.js';
 import {casts} from './light.js';
 import {canvas, texture} from './art.js';
-import {SIGN, paintSigns} from './signs.js';
+import {SIGN, paintSigns, SHEET} from './signs.js';
 
 const PI = Math.PI, H = PI / 2, {CELL, WALL, WALL_H, DOOR_W, GATE_W, CONCOURSE: C, PAD, LOT} = L;
 const LEAF_H = 2.06, LINTEL = 2.12, GATE_H = 2.3, DOOR_H = 2.45, CEIL = 4.7, WALLS = 3, RING = 92, CORE = WALL - 0.012, STEEL = '#1d1e20', JOINT = '#0f0f10';
 const TRIM = {steel: 'steel', raw: 'chrome', metal: 'brass', enamel: 'plastic', oak: 'oak'};
 
 export function createStation(scene, state, cards) {
-  const signCv = canvas(2048, 1024), signTex = texture(signCv, {aniso: 8}); paintSigns(signCv, state, cards);
+  const signCv = canvas(...SHEET), signTex = texture(signCv, {aniso: 8}); paintSigns(signCv, state, cards);
   const paint = surface({map: signTex}), glassMat = surface({glass: true, opacity: 0.04, roughness: 0.05});
   const conc = new THREE.Group(), shop = new THREE.Group(), T = {glows: []}; conc.name = 'concourse'; shop.name = 'shop'; scene.add(conc, shop);
   const add = (parent, geo, name, {mat = paint, order = 0, cast = false, wall = false} = {}) => { const m = new THREE.Mesh(geo, mat); m.name = name; if (mat === paint) m.userData.raw = geo; fine(m); m.renderOrder = order; m.matrixAutoUpdate = false; if (cast) casts(m); if (wall) m.layers.enable(WALLS); parent.add(m); return m; };
@@ -42,11 +42,11 @@ export function createStation(scene, state, cards) {
       for (let i = 0; i <= 6; i++) { const x = q * (2.6 + i * 2.5667), big = i % 2 === 0; g.box(big ? 0.26 : 0.09, 3.5, big ? 0.36 : 0.16, {x, y: 0.5, z: Z + 0.02, m: 'steel', c: big ? '#2a2b2e' : STEEL}); if (i < 6) gl.quad(2.5, 3.35, {x: x + q * 1.283, y: 2.2, z: Z + 0.05, ry: PI, c: '#cfe3f2'}); }
       g.box(15.4, 0.06, 0.12, {x: q * 10.3, y: 2.86, z: Z + 0.02, m: 'steel'});
     }
-    for (const x of [-13.5, -4.5, 4.5, 13.5]) {
+    for (const x of L.BENCHES) {
       for (let i = 0; i < 4; i++) g.box(3.0, 0.035, 0.09, {x, y: 0.42, z: 8.1 + i * 0.108, m: 'oak', c: '#8d6a45', r: 0.005});
       for (const s of [-1, 0, 1]) { g.box(0.04, 0.42, 0.05, {x: x + s * 1.35, z: 8.12, m: 'steel'}); g.box(0.04, 0.42, 0.05, {x: x + s * 1.35, z: 8.42, m: 'steel'}); g.box(0.04, 0.03, 0.36, {x: x + s * 1.35, y: 0.39, z: 8.27, m: 'steel'}); }
     }
-    for (const x of [-9, 9]) { g.cyl(0.2, 0.2, 0.78, {x, z: 8.2, seg: 22, m: 'steel', c: '#33353a'}); g.torus(0.195, 0.012, {x, y: 0.78, z: 8.2, rx: H, m: 'chrome', seg: 24, tubeSeg: 6}); g.cyl(0.18, 0.18, 0.01, {x, y: 0.74, z: 8.2, m: 'rubber', seg: 20, c: '#0c0c0d'}); }
+    for (const x of L.BINS) { g.cyl(0.2, 0.2, 0.78, {x, z: 8.2, seg: 22, m: 'steel', c: '#33353a'}); g.torus(0.195, 0.012, {x, y: 0.78, z: 8.2, rx: H, m: 'chrome', seg: 24, tubeSeg: 6}); g.cyl(0.18, 0.18, 0.01, {x, y: 0.74, z: 8.2, m: 'rubber', seg: 20, c: '#0c0c0d'}); }
 
     // Ceiling: dark deck, cross beams, ducts, pipes and long cool lights.
     // The middle of the roof is glass, so our own ring can be seen arching overhead.
@@ -153,14 +153,22 @@ export function createStation(scene, state, cards) {
         top.cyl(0.05, 0.05, CELL, {x: cx + 0.3, y: WALL_H - 0.1, z: z0, rx: H, seg: 10, r: 0, open: true, m: 'iron', c: '#6b2f28', metal: 0.3});
         continue;
       }
+      if (m.b) {
+        // Building B: boards of mixed tones, and a light tiled ceiling with one track.
+        const BW = 0.2, rows = Math.round((x1 - x0) / BW); for (let i = 0; i < rows; i++) for (let k = -1; k < 4; k++) { const off = rnd(i * 13 + 5) * 1.6, a = Math.max(z0, z0 + k * 1.6 + off), b = Math.min(z1, z0 + (k + 1) * 1.6 + off); if (b - a > 0.02) flat(f, x0 + (i + 0.5) * BW, 0.002, (a + b) / 2, BW - 0.004, b - a - 0.004, {m: 'oak', grain: 2, c: tone(['#8a6a4b', '#6f5540', '#a07f5c', '#5d4838', '#7d6046'][Math.floor(rnd(i * 31 + k * 7 + m.cz * 3) * 5)], 0.92 + 0.16 * rnd(i + k * 3)), rough: 0.42}); }
+        const nx = Math.round((x1 - x0) / 0.6), nz = 10, tw = (x1 - x0) / nx, td = CELL / nz, cy = WALL_H - 0.03;
+        for (let i = 0; i < nx; i++) for (let k = 0; k < nz; k++) top.box(tw - 0.022, 0.014, td - 0.022, {x: x0 + (i + 0.5) * tw, y: cy, z: z0 + (k + 0.5) * td, r: 0, skip: ['top'], m: 'plaster', c: tone('#b9b5ab', 0.95 + 0.1 * rnd(i * 5 + k * 11))});
+      }
       // Exposed services: spiral duct, conduit, sprinkler line. Track with two spots at every lattice point.
-      // Building B is too narrow for two tracks, so the duct hangs beside the one it has.
-      const duct = m.b ? x1 - 0.7 : cx;
+      // Building B is narrow: one track down the middle.
+      if (!m.b) {
+      const duct = cx;
       top.cyl(0.15, 0.15, CELL, {x: duct, y: WALL_H - 0.19, z: z0, rx: H, seg: 18, r: 0, open: true, m: 'chrome', c: '#6f7275', rough: 0.45}); for (let i = 0; i < 6; i++) top.cyl(0.157, 0.157, 0.02, {x: duct, y: WALL_H - 0.19, z: z0 + 0.5 + i, rx: H, m: 'chrome', c: '#7b7e81', seg: 18, r: 0, open: true});
       top.box(0.3, 0.04, 0.5, {x: duct, y: WALL_H - 0.36, z: cz, m: 'steel'}); for (let i = 0; i < 7; i++) top.box(0.26, 0.012, 0.012, {x: duct, y: WALL_H - 0.366, z: cz - 0.2 + i * 0.066, r: 0, m: 'iron', skip: ['top', 'left', 'right']});
-      top.cyl(0.018, 0.018, CELL, {x: x1 - 0.45 + (m.b ? 0.25 : 0), y: WALL_H - 0.07, z: z0, rx: H, seg: 8, r: 0, open: true, m: 'iron', c: '#6b2f28', metal: 0.3}); top.cyl(0.011, 0.011, CELL, {x: x0 + 0.4, y: WALL_H - 0.05, z: z0, rx: H, seg: 6, r: 0, open: true, m: 'chrome'});
+      top.cyl(0.018, 0.018, CELL, {x: x1 - 0.45, y: WALL_H - 0.07, z: z0, rx: H, seg: 8, r: 0, open: true, m: 'iron', c: '#6b2f28', metal: 0.3}); top.cyl(0.011, 0.011, CELL, {x: x0 + 0.4, y: WALL_H - 0.05, z: z0, rx: H, seg: 6, r: 0, open: true, m: 'chrome'});
+      }
       for (const s of m.b ? [-1] : [-1, 1]) {
-        const x = m.cx * CELL + s * 1.5; top.box(0.034, 0.03, CELL - 0.3, {x, y: WALL_H - 0.19, z: cz, m: 'steel', c: '#141415'});
+        const x = m.b ? cx : m.cx * CELL + s * 1.5; top.box(0.034, 0.03, CELL - 0.3, {x, y: WALL_H - 0.19, z: cz, m: 'steel', c: '#141415'});
         for (const q of [-1, 1]) top.cyl(0.004, 0.004, 0.16, {x, y: WALL_H - 0.16, z: cz + q * 2.2, seg: 5, r: 0, m: 'steel'});
         for (const q of [-1, 1]) for (const e of [-1, 1]) {
           const z = cz + q * 1.5 + e * 0.32, lean = 0.42, a = (m.b ? e : s) * H + (e * 0.5);
@@ -179,6 +187,14 @@ export function createStation(scene, state, cards) {
     const mine = L.hasLot(state), empty = !mine && !L.lotTaken(state), runs = L.walls(state);
     working[1] = working[2] = mine; hinged.count = mine ? 2 : 1; hinged.visible = mine || empty; for (const k of [0, 1, 2]) { if (!working[k]) doorT[k] = 0; placeDoors(k); }
     if (empty) runs.push({x1: LOT.x0, z1: 0, x2: LOT.x1, z2: 0, len: LOT.w, lot: true, nx: 0, nz: -1, kind: 'front', empty: true, gap: L.frontGap()});
+    // Dressed stone in courses. Both building B's front and the strip beside it are made of it, so the joints line up.
+    const blocks = (X, a, b, y0, y1, z) => {
+      const ROW = 0.4, STEP = 1.05;
+      for (let j = 0; j * ROW < WALL_H; j++) { const off = (j % 2) * 0.52; for (let i = Math.floor((X + a - LOT.x0 - off) / STEP); LOT.x0 + i * STEP + off < X + b; i++) {
+        const l = Math.max(X + a, LOT.x0 + i * STEP + off), h = Math.min(X + b, LOT.x0 + (i + 1) * STEP + off), lo = Math.max(y0, j * ROW), hi = Math.min(y1, (j + 1) * ROW); if (h - l < 0.03 || hi - lo < 0.03) continue;
+        g.box(h - l - 0.008, hi - lo - 0.008, 0.026, {x: (l + h) / 2, y: lo + 0.004, z: z + 0.013, r: 0.004, skip: ['back'], m: 'concrete', c: tone('#94866f', 0.86 + 0.26 * rnd(i * 5 + j * 17 + 40))});
+      } }
+    };
     for (const run of runs) {
       const LEN = run.len, ux = (run.x2 - run.x1) / LEN, uz = (run.z2 - run.z1) / LEN;
       // side = 1 draws the face towards module a, -1 the other one. spans = [[from, to, y0, y1], ...]
@@ -189,6 +205,7 @@ export function createStation(scene, state, cards) {
           dst.within({x: run.x1 + ux * s + nx * t, z: run.z1 + uz * s + nz * t, ry}, () => {
             const W = b - a;
             if (kind === 'storage') { dst.quad(W, y1 - y0, {x: W / 2, y: (y0 + y1) / 2, m: 'plaster', c: '#83868a'}); if (y0 === 0) { dst.quad(W, 1.1, {x: W / 2, y: 0.55, z: 0.001, m: 'plaster', c: '#4d5257', rough: 0.55}); dst.box(W, 0.1, 0.012, {x: W / 2, z: 0.006, m: 'rubber'}); } }
+            else if (kind === 'front') { const n = Math.max(1, Math.round(W / 0.4)); dst.quad(W, y1 - y0, {x: W / 2, y: (y0 + y1) / 2, m: 'matte', c: '#0f0b09'}); for (let i = 0; i < n; i++) dst.box(W / n - 0.004, y1 - y0, 0.014, {x: (i + 0.5) * W / n, y: y0, z: 0.007, r: 0, skip: ['back', 'left', 'right'], m: 'walnut', c: tone('#4f3a2d', 0.92 + 0.14 * rnd(i * 7 + seed))}); if (y0 === 0) dst.box(W, 0.1, 0.022, {x: W / 2, z: 0.011, m: 'walnut', c: '#33241b'}); }
             else if (kind === 'lot') {
               dst.quad(W, y1 - y0, {x: W / 2, y: (y0 + y1) / 2, m: 'matte', c: '#1b1511'}); const TOP = 2.48, B = 0.155;
               for (let j = 0; j * B < TOP; j++) { const lo = Math.max(y0, j * B), hi = Math.min(y1, Math.min(TOP, (j + 1) * B)) - 0.012; if (hi - lo > 0.02) dst.box(W, hi - lo, 0.014, {x: W / 2, y: lo, z: 0.007, r: 0, skip: ['back', 'left', 'right'], m: 'oak', c: tone('#a08b6c', 0.9 + 0.16 * rnd(j * 7 + 3))}); }
@@ -215,28 +232,25 @@ export function createStation(scene, state, cards) {
           if (!run.party) for (let i = 0; i < 7; i++) { const x = (i < 4 ? -0.8 + i * 0.1 : 0.4 + (i - 3) * 0.1); gl.push({...spot, ry: Math.atan2(run.nx, run.nz)}); gl.quad(0.13, GATE_H - 0.12, {x, y: GATE_H / 2, z: (i % 2) * 0.012, ry: 0.12, c: '#cfd8d6'}); gl.pop(); }
         });
       } else if (run.gap && run.x1 === LOT.x0) {
-        // Building B: block front with one window, and at the shop's end a door with a narrow light beside it. Measured from
-        // the far end (u); U turns that into x.
-        const X = run.x1, U = (u) => X + LEN - u, from = LEN - run.gap.to, to = LEN - run.gap.from, side = from - 0.62, win = [0.36, 1.42, 1.0, 2.25], walled = [[0, win[0], 0, WALL_H], [win[0], win[1], 0, win[2]], [win[0], win[1], win[3], WALL_H], [win[1], side, 0, WALL_H], [side, from, 0, 0.3], [side, to, LINTEL, WALL_H], [to, LEN, 0, WALL_H]];
-        for (const q of walled) [q[0], q[1]] = [LEN - q[1], LEN - q[0]];
-        for (const q of walled) cap(...q); if (!run.empty) face(1, kindOf(run.a), walled);
-        const ROW = 0.4; for (const [a, b, y0, y1] of walled) for (let j = 0; j * ROW < WALL_H; j++) for (let i = -1; i < 7; i++) {
-          const l = Math.max(a, i * 1.05 + (j % 2) * 0.52), h = Math.min(b, (i + 1) * 1.05 + (j % 2) * 0.52), lo = Math.max(y0, j * ROW), hi = Math.min(y1, (j + 1) * ROW); if (h - l < 0.03 || hi - lo < 0.03) continue;
-          g.box(h - l - 0.008, hi - lo - 0.008, 0.026, {x: X + (l + h) / 2, y: lo + 0.004, z: t + 0.013, r: 0.004, skip: ['back'], m: 'concrete', c: tone('#7c766c', 0.86 + 0.26 * rnd(i * 5 + j * 17))});
-        }
+        // Building B: block front with a door in the middle and a light on either side of it.
+        const X = run.x1, {from, to} = run.gap, L0 = from - 0.62, R0 = to + 0.62, mid = X + (from + to) / 2, walled = [[0, L0, 0, WALL_H], [L0, from, 0, 0.3], [to, R0, 0, 0.3], [L0, R0, LINTEL, WALL_H], [R0, LEN, 0, WALL_H]];
+        for (const q of walled) cap(...q); if (!run.empty) face(1, 'front', walled);
+        for (const [a, b, y0, y1] of walled) if (y0 || y1 > 1) blocks(X, a, b, y0, y1, t);
         g.box(LEN, 0.1, 0.05, {x: X + LEN / 2, z: t + 0.02, m: 'steel'});
-        const post = (x, w, y0, y1, d = 0.13) => g.box(w, y1 - y0, WALL + d, {x: U(x), y: y0, m: 'steel', c: '#202225'}), rail = (a, b, y, h, d = 0.13) => g.box(b - a, h, WALL + d, {x: U((a + b) / 2), y, m: 'steel', c: '#202225'});
-        for (const x of [win[0], win[1]]) post(x, 0.07, win[2], win[3]); post((win[0] + win[1]) / 2, 0.045, win[2], win[3], 0.02); rail(win[0] - 0.035, win[1] + 0.035, win[3], 0.07); rail(win[0], win[1], 1.72, 0.045, 0.02); g.box(win[1] - win[0] + 0.24, 0.05, 0.32, {x: U((win[0] + win[1]) / 2), y: win[2] - 0.03, z: 0.05, m: 'concrete', c: '#8b857a'});
-        gl.quad(win[1] - win[0] - 0.05, win[3] - win[2], {x: U((win[0] + win[1]) / 2), y: (win[2] + win[3]) / 2, c: '#dfe9ee'});
-        post(side, 0.08, 0, LINTEL); post(from + 0.01, 0.08, 0, LINTEL); post(to - 0.01, 0.08, 0, LINTEL); rail(side - 0.04, to + 0.03, LINTEL - 0.05, 0.13); rail(side, from, 0.27, 0.07, 0.02); gl.quad(from - side - 0.07, LINTEL - 0.36, {x: U((side + from) / 2), y: (LINTEL + 0.31) / 2, c: '#dfe9ee'});
-        g.box(to - from - 0.06, 0.008, WALL + 0.12, {x: U((from + to) / 2), m: 'chrome', rough: 0.5});
-        const mid = U((from + to) / 2), sx = U((side + from) / 2); for (const z of [0.72, ...(run.empty ? [] : [-0.62])]) { g.box(1.1, 0.012, 0.8, {x: mid, z, r: 0.004, m: 'carpet', c: '#1f2022'}); for (const s of [-1, 1]) g.box(1.14, 0.013, 0.02, {x: mid, z: z + s * 0.405, r: 0.003, m: 'rubber'}); }
-        if (run.empty) { g.box(LEN - 0.2, WALL_H - 0.1, 0.02, {x: X + LEN / 2, z: -0.13, r: 0, m: 'matte', c: '#0b0c0d'}); g.box(0.82, 0.686, 0.008, {x: U((win[0] + win[1]) / 2), y: 1.24, z: 0.03, r: 0.001, m: 'paper'}); g.quad(0.8, 0.667, {x: U((win[0] + win[1]) / 2), y: 1.583, z: 0.0345, uv: SIGN.letB, rough: 0.7}); }
-        else { for (const s of [-1, 1]) g.tube([[sx + s * 0.15, 1.5, 0.03], [sx, 1.68, 0.03]], 0.002, {seg: 1, tubeSeg: 4, m: 'rubber'}); g.cyl(0.007, 0.007, 0.012, {x: sx, y: 1.68, z: 0.018, rx: H, seg: 10, r: 0, m: 'chrome'}); g.box(0.36, 0.35, 0.01, {x: sx, y: 1.16, z: 0.03, r: 0.003, m: 'plastic', c: '#d9d6cd'}); g.quad(0.34, 0.33, {x: sx, y: 1.335, z: 0.0355, uv: SIGN.entry, rough: 0.5}); }
+        const post = (x, w, y0, y1, d = 0.13) => g.box(w, y1 - y0, WALL + d, {x: X + x, y: y0, m: 'steel', c: '#202225'}), rail = (a, b, y, h, d = 0.13) => g.box(b - a, h, WALL + d, {x: X + (a + b) / 2, y, m: 'steel', c: '#202225'});
+        for (const [x, w] of [[L0, 0.08], [from, 0.08], [to, 0.08], [R0, 0.08]]) post(x, w, 0, LINTEL); rail(L0 - 0.04, R0 + 0.04, LINTEL - 0.05, 0.13);
+        for (const a of [L0, to]) { rail(a, a + 0.62, 0.0, 0.34, 0.02); rail(a, a + 0.62, 0.3, 0.06, 0.05); gl.quad(0.55, LINTEL - 0.36, {x: X + a + 0.31, y: (LINTEL + 0.31) / 2, c: '#dfe9ee'}); }
+        g.box(to - from - 0.06, 0.008, WALL + 0.12, {x: mid, m: 'chrome', rough: 0.5});
+        for (const z of [0.72, ...(run.empty ? [] : [-0.62])]) { g.box(1.1, 0.012, 0.8, {x: mid, z, r: 0.004, m: 'carpet', c: '#1f2022'}); for (const s of [-1, 1]) g.box(1.14, 0.013, 0.02, {x: mid, z: z + s * 0.405, r: 0.003, m: 'rubber'}); }
+        // A board on a cord in the right-hand light: red to the street, green to the room. While B is to let, a notice instead.
+        const sx = X + to + 0.31, notice = run.empty;
+        if (notice) g.box(LEN - 0.2, WALL_H - 0.1, 0.02, {x: X + LEN / 2, z: -0.13, r: 0, m: 'matte', c: '#0b0c0d'});
+        for (const s of [-1, 1]) g.tube([[sx + s * 0.16, 1.5, 0.03], [sx, 1.7, 0.03]], 0.002, {seg: 1, tubeSeg: 4, m: 'rubber'}); g.cyl(0.007, 0.007, 0.012, {x: sx, y: 1.7, z: 0.018, rx: H, seg: 10, r: 0, m: 'chrome'});
+        const bw = notice ? 0.48 : 0.4, bh = notice ? 0.4 : 0.38, by = 1.5 - bh / 2; g.box(bw + 0.02, bh + 0.02, 0.01, {x: sx, y: by - bh / 2 - 0.01, z: 0.03, r: 0.003, m: 'plastic', c: '#d9d6cd'}); g.quad(bw, bh, {x: sx, y: by, z: 0.0355, uv: notice ? SIGN.letB : SIGN.entry, rough: 0.5}); if (!notice) g.quad(bw, bh, {x: sx, y: by, z: 0.0245, ry: PI, uv: SIGN.enter, rough: 0.5});
         // Lit letter and a lamp over the door.
         g.box(0.44, 0.44, 0.07, {x: mid, y: 2.52, z: t + 0.06, m: 'steel'}); g.quad(0.4, 0.4, {x: mid, y: 2.74, z: t + 0.0965, uv: SIGN.b, glow: run.empty ? 0.35 : 1.9});
         g.box(1.5, 0.05, 0.42, {x: mid, y: 2.36, z: t + 0.2, m: 'steel'}); for (const q of [-0.4, 0.4]) { g.disc(0.04, 0.04, {x: mid + q, y: 2.359, z: t + 0.24, rx: H, c: '#ffe0b4', glow: run.empty ? 0.2 : 6, seg: 14}); if (!run.empty) T.glows.push([mid + q, 2.32, t + 0.24, 0.26, '#ffc98a', 0.2]); }
-        for (const s of [-1, 1]) g.box(0.16, WALL_H, WALL + 0.08, {x: X + LEN / 2 + s * (LEN / 2 - 0.06), z: 0.03, m: 'steel', c: '#232427'});
+        g.box(0.16, WALL_H, WALL + 0.08, {x: X + 0.06, z: 0.03, m: 'steel', c: '#232427'});
       } else {
         // Shop front. The entrance unit keeps solid walls beside the doors for the stations; the others are glass from the kerb up.
         const x = run.x1 + 3, HEAD = 2.86, SILL = run.gap ? 2.1 : 0.32, spans = run.gap ? [[0, run.gap.from], [run.gap.to, CELL]] : [[0, CELL]];
@@ -269,7 +283,17 @@ export function createStation(scene, state, cards) {
       g.box(0.34, 0.34, 0.02, {x: x + 2.9, y: 2.0, z: 0.125, m: 'steel'}); g.quad(0.32, 0.32, {x: x + 2.9, y: 2.17, z: 0.1355, uv: SIGN[`bay${cx + 2}`], c: '#cccccc'});
     }
     // The strip between building B and the next unit.
-    if (mine || empty) { const x = (LOT.x1 + 9) / 2, wide = 9 - LOT.x1; g.box(wide, WALL_H, 0.12, {x, z: -0.02, r: 0, m: 'plaster', c: '#5f605f'}); g.box(wide, 0.14, 0.03, {x, z: 0.05, m: 'steel'}); g.box(1.24, 1.84, 0.09, {x, y: 0.78, z: 0.07, m: 'steel'}); g.quad(1.16, 1.76, {x, y: 1.7, z: 0.1155, uv: SIGN.ad0, glow: 1.5}); }
+    if (mine || empty) {
+      // Same stone, with two round-headed windows. What stands behind them belongs to the neighbours, so the blinds are down.
+      const x = (LOT.x1 + 9) / 2, wide = 9 - LOT.x1, R = 0.33, lo = 1.0, hi = 1.95; g.box(wide, WALL_H, 0.12, {x, z: -0.02, r: 0, m: 'plaster', c: '#5f605f'}); blocks(LOT.x1, 0, wide, 0, WALL_H, 0.04); g.box(wide, 0.1, 0.05, {x, z: t + 0.02, m: 'steel'});
+      for (const s of [-1, 1]) g.within({x: x + s * 0.47, z: 0.07}, () => {
+        const frame = {m: 'walnut', c: '#5a3d2a'}; g.quad(R * 2, hi - lo, {y: (lo + hi) / 2, m: 'gloss', c: '#1a1613'}); g.disc(R, R, {y: hi, m: 'gloss', c: '#1a1613', seg: 28});
+        for (let i = 0; i < 9; i++) g.box(R * 2 - 0.06, 0.05, 0.004, {y: lo + 0.03 + i * 0.056, z: 0.004, r: 0.001, m: 'plastic', c: '#8d8370', skip: ['back']});
+        for (const q of [-1, 1]) g.box(0.06, hi - lo, 0.07, {x: q * (R + 0.01), y: lo, z: 0.01, ...frame}); g.torus(R + 0.01, 0.034, {y: hi, z: 0.01, arc: PI, seg: 22, tubeSeg: 8, ...frame});
+        g.box(0.035, hi - lo + R, 0.04, {y: lo, z: 0.012, ...frame}); g.box(R * 2, 0.035, 0.04, {y: hi - 0.02, z: 0.012, ...frame}); g.box(R * 2 + 0.22, 0.06, 0.18, {y: lo - 0.06, z: 0.05, m: 'concrete', c: '#a39a88'});
+      });
+      g.box(0.16, WALL_H, WALL + 0.08, {x: 8.94, z: 0.03, m: 'steel', c: '#232427'});
+    }
     for (const s of [-1, 1]) { const x = s * 16.5; g.box(3, WALL_H, 0.12, {x, z: -0.02, r: 0, m: 'plaster', c: '#5f605f'}); g.box(3, 0.14, 0.03, {x, z: 0.05, m: 'steel'}); g.box(1.24, 1.84, 0.09, {x, y: 0.78, z: 0.07, m: 'steel'}); g.quad(1.16, 1.76, {x, y: 1.7, z: 0.1155, uv: SIGN[s < 0 ? 'ad0' : 'ad1'], glow: 1.5}); }
     add(shop, f.build(), 'floor'); add(shop, w.build(), 'walls', {wall: true}); add(shop, g.build(), 'trim', {wall: true}); add(shop, top.build(), 'ceiling'); if (gl.count) add(shop, gl.build(), 'windows', {mat: glassMat, order: 3});
     T.trim = tm;

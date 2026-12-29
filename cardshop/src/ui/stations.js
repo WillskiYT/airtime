@@ -68,7 +68,7 @@ export function createStations(env) {
   }
   function contractPapers() {
     const all = [...sim.contracts()].sort((a, b) => b.active - a.active);
-    return h('div.slips', {key: 'slips'}, all.length ? all.slice(0, 3).map((c, i) => pages.contracts.slip(c, i)) : pinned('blank', 'Contracts', h('p.sm', null, state.level < 3 ? 'Clients start to write once your shop is rank 3.' : 'Nothing today. New ones arrive in the morning mail.')), h('div.tag', null, more('contracts', all.length > 3 ? `See all ${all.length} contracts` : 'Contract notes')));
+    return h('div.slips', {key: 'slips'}, all.length ? all.slice(0, 3).map((c, i) => pages.contracts.slip(c, i)) : pinned('blank', 'Contracts', h('p.sm', null, state.level < 3 ? 'Clients start to write once your shop is level 3.' : 'Nothing today. New ones arrive in the morning mail.')), h('div.tag', null, more('contracts', all.length > 3 ? `See all ${all.length} contracts` : 'Contract notes')));
   }
   function portPaper() {
     return pinned('ships', 'Ships in port', h('div.lines', null, env.forecast().slice(0, 3).map((s) => h('div.row', {key: `${s.day}`}, h('b.day', null, s.day === state.day ? 'Today' : `Day ${s.day}`), h('span.grow', null, s.name, h('small', null, s.shipId === 'none' ? 'Locals only' : s.docked ? 'In port' : `From ${clockText(s.dockAt)}`))))));
@@ -80,7 +80,7 @@ export function createStations(env) {
   const photo = (c) => h('button.photo', {key: c.id, type: 'button', 'data-paper': 'crew', 'data-snd': 'none', onclick: () => take('crew'), 'aria-label': `${c.name}, ${c.status || 'crew'}`}, env.portrait(c), h('b.cut', null, c.name), h('small.cut', null, TASKS.find((t) => t.id === c.task)?.name || ''));
   function crewRow() {
     const all = sim.crewList(), hired = all.filter((c) => c.hired), open = all.filter((c) => !c.hired && state.level >= c.level);
-    return h('div.crew', {key: 'crew'}, hired.map(photo), h('section.paper.pin.wanted', null, h('b', null, open.length ? `${plural(open.length, 'person', 'people')} looking for work` : hired.length ? 'Nobody else is looking' : 'Help wanted'), h('small', null, open.length ? open.slice(0, 3).map((c) => c.name).join(', ') : 'People apply as your rank grows.'), more('crew', hired.length ? 'Crew file' : 'See who applied')));
+    return h('div.crew', {key: 'crew'}, hired.map(photo), h('section.paper.pin.wanted', null, h('b', null, open.length ? `${plural(open.length, 'person', 'people')} looking for work` : hired.length ? 'Nobody else is looking' : 'Help wanted'), h('small', null, open.length ? open.slice(0, 3).map((c) => c.name).join(', ') : 'People apply as your level grows.'), more('crew', hired.length ? 'Crew file' : 'See who applied')));
   }
   function boardView() {
     const name = PAPERS.find((p) => p[0] === paper)?.[1];

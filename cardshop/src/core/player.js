@@ -8,7 +8,7 @@ import {FURN} from '../data/furniture.js';
 import {PRODUCT} from '../data/products.js';
 
 const EYE = 1.62, LOW = 1.02, RADIUS = 0.27, REACH = 3.4, WALK = 3.3, RUN = 5.4, SNEAK = 1.7;
-const JUMP = 3.9, GRAVITY = 12.5, THROW = 3.2, HANDFUL = 8, SELL_WAIT = 0.6;
+const JUMP = 3.9, GRAVITY = 12.5, THROW = {soft: 3.4, hard: 8.4, full: 0.8, reach: 0.42}, HANDFUL = 8, SELL_WAIT = 0.6;
 const CTRL = new Set(['ControlLeft', 'ControlRight']);
 const REPEAT_FIRST = 0.26, REPEAT_NEXT = 0.07;
 
@@ -26,6 +26,8 @@ export function createPlayer({canvas, state, sim, bus, world, ui, audio, setting
     if (!L.zoneAt(state, me.x, me.z)) Object.assign(me, {x: L.SPAWN.x, z: L.SPAWN.z, yaw: L.SPAWN.yaw, pitch: 0, vx: 0, vz: 0});
   });
 
+  bus.on('goods:bump', (e) => { const f = state.furniture.find((q) => q.uid === e.uid), d = f ? Math.hypot(f.x - me.x, f.z - me.z) : 99; if (d < 9) audio.play('knock', {v: e.v / (1 + d * 0.3)}); });
+  bus.on('box:bump', (e) => { const d = Math.hypot(e.x - me.x, e.z - me.z); if (d < 14) audio.play('bump', {v: e.v / (1 + d * 0.22)}); });
   bus.on('friend:refused', ({command}) => { if (command === 'manCounter' && me.mode === 'counter') leaveCounter(); });
 
   const say = (r) => { if (r && !r.ok && r.reason) { ui.toast(r.reason, 'warn'); audio.play('deny'); } return r; };
@@ -59,18 +61,15 @@ export function createPlayer({canvas, state, sim, bus, world, ui, audio, setting
   function toss() {
     const c = held();
     if (!c || c.loose) return drop();
-    const reach = THROW * Math.max(0.35, Math.min(1.15, 1 + me.pitch * 0.9)), dx = -Math.sin(me.yaw), dz = -Math.cos(me.yaw);
-    let p = L.pushOut(solids(), me.x, me.z, 0.3);
-    for (let d = 0.2; d <= reach; d += 0.2) {
-      const x = me.x + dx * d, z = me.z + dz * d, q = L.pushOut(solids(), x, z, 0.3);
-      if (Math.hypot(q.x - x, q.z - z) > 0.06 || (z < 0 && !L.zoneAt(state, x, z))) break;
-      p = q;
-    }
-    const uid = c.uid, r = say(sim.putDown(uid, p.x, p.z, Math.round(me.yaw / L.TURN) & 3));
-    if (!r.ok) return;
-    setHand(null); audio.play('lift');
-    if (!r.gone) world.toss(uid, {x: me.x + dx * 0.55, y: cam.position.y - 0.62, z: me.z + dz * 0.55}, () => audio.play('drop'));
+    const k = wind, speed = THROW.soft + (THROW.hard - THROW.soft) * k, flat = Math.cos(me.pitch), dx = -Math.sin(me.yaw), dz = -Math.cos(me.yaw);
+    const r = say(sim.throwBox(c.uid, [me.x + dx * THROW.reach, cam.position.y - 0.36, me.z + dz * THROW.reach],
+      [dx * flat * speed + me.vx * 0.7, Math.sin(me.pitch) * speed + 1 + k * 0.6, dz * flat * speed + me.vz * 0.7]));
+    if (r.ok) { setHand(null); audio.play('throw', {v: k}); }
   }
+  // Hold F to draw the box back, let go to throw it. A quick tap is a gentle toss.
+  let wind = -1;
+  const calm = () => { wind = -1; world.windUp(0); };
+  function letGo() { if (wind < 0) return; if (free() && me.mode === 'walk' && !ui.phoneUp()) toss(); calm(); }
   function flaps() {
     const c = held();
     if (c?.kind === 'furniture') return startPlacing({cartonUid: c.uid});
@@ -271,7 +270,7 @@ export function createPlayer({canvas, state, sim, bus, world, ui, audio, setting
     switch (h.kind) {
       case 'lease': {
         const q = sim.lotQuote(), ready = state.level >= q.level;
-        return {title: 'Building B', detail: `A stock room twelve metres long and four wide, with its own entrance and a door into your shop. ${fmt(q.cost)} once and ${fmt(q.rent)} rent a day.${ready ? '' : ` Unlocks at rank ${q.level}.`}`,
+        return {title: 'Building B', detail: `A stock room twelve metres long and four wide, with its own entrance and a door into your shop. ${fmt(q.cost)} once and ${fmt(q.rent)} rent a day.${ready ? '' : ` Unlocks at level ${q.level}.`}`,
           keys: ready && !c ? [K('LMB', leasing > performance.now() ? 'Click again to rent it' : 'Rent it', leaseLot)] : []};
       }
       case 'openSign': return {
@@ -370,7 +369,7 @@ export function createPlayer({canvas, state, sim, bus, world, ui, audio, setting
   const onFoot = {
     KeyE() { const c = held(); if (press('E')) return; if (c?.kind === 'stock' && isPack(c.product) && c.qty > 0) actions.rip({carton: c.uid}); else press('LMB', 'KeyE'); },
     KeyQ() { if (me.hand) drop(); else press('Q'); },
-    KeyF: () => toss(),
+    KeyF() { const c = held(); if (c && !c.loose) wind = 0; else drop(); },
     KeyR() { if (me.hand?.type === 'vac') press('LMB', 'KeyR'); else if (held() && !held().loose) flaps(); else open(() => ui.openBinder({})); },
     KeyC() { const c = held(); if (c?.kind === 'furniture') sellKit(c); else if (!press('C')) crouch = true; },
     KeyV: () => toggleVac(),
@@ -406,7 +405,7 @@ export function createPlayer({canvas, state, sim, bus, world, ui, audio, setting
     if (ui.phoneUp() && e.code !== 'Space') return;                  // with the phone up the legs still work, the hands do not
     onFoot[e.code]?.();
   }
-  function open(fn) { down.clear(); repeat = null; unlock(); fn(); }
+  function open(fn) { calm(); down.clear(); repeat = null; unlock(); fn(); }
 
   function onMouseDown(e) {
     canvas.focus?.();
@@ -445,8 +444,8 @@ export function createPlayer({canvas, state, sim, bus, world, ui, audio, setting
   // Ctrl+W cannot be stopped, so someone who crouches with Ctrl and walks forward is asked before the tab closes.
   const guard = (e) => { if ([...CTRL].some((k) => down.has(k))) { e.preventDefault(); e.returnValue = ''; } };
   const listeners = [
-    [window, 'keydown', onKey], [window, 'keyup', (e) => { down.delete(e.code); if (e.code === 'KeyC') crouch = false; released(e.code); released(e.code.replace('Key', '')); }],
-    [window, 'blur', () => { down.clear(); repeat = null; drag = null; crouch = false; }], [window, 'beforeunload', guard],
+    [window, 'keydown', onKey], [window, 'keyup', (e) => { down.delete(e.code); if (e.code === 'KeyF') letGo(); if (e.code === 'KeyC') crouch = false; released(e.code); released(e.code.replace('Key', '')); }],
+    [window, 'blur', () => { calm(); down.clear(); repeat = null; drag = null; crouch = false; }], [window, 'beforeunload', guard],
     [canvas, 'mousedown', onMouseDown], [window, 'mouseup', onMouseUp], [window, 'mousemove', onMouseMove],
     [canvas, 'wheel', onWheel, {passive: true}], [canvas, 'contextmenu', (e) => e.preventDefault()],
     [document, 'pointerlockchange', onLockChange], [document, 'pointerlockerror', () => { me.noLock = true; }],
@@ -515,10 +514,12 @@ export function createPlayer({canvas, state, sim, bus, world, ui, audio, setting
     world.highlight(context ? hit : null);
     ui.prompt(context);
     const c = held();
+    if (wind >= 0) { if (!c || c.loose) calm(); else { wind = Math.min(1, wind + dt / THROW.full); world.windUp(wind); } }
     ui.held(c ? {
+      power: wind > 0.06 ? Math.round(wind * 12) / 12 : null,
       title: cartonName(c), detail: c.loose ? `${c.qty} of ${HANDFUL} in your hand` : c.kind === 'stock' ? c.qty ? `${c.qty} left` : 'Empty carton' : 'Furniture kit',
       keys: [...(c.kind === 'furniture' ? [{key: 'LMB', label: 'Place'}, {key: 'C', label: `Sell for ${fmt(sim.kitValue(c))}`}] : c.loose ? [] : [{key: 'R', label: c.open ? 'Close' : 'Open'}]),
-        ...(isPack(c.product) && c.qty ? [{key: 'E', label: 'Rip a pack'}] : []), {key: 'Q', label: c.loose ? 'Put back' : 'Put down'}, ...(c.loose ? [] : [{key: 'F', label: 'Throw'}])],
+        ...(isPack(c.product) && c.qty ? [{key: 'E', label: 'Rip a pack'}] : []), {key: 'Q', label: c.loose ? 'Put back' : 'Put down'}, ...(c.loose ? [] : [{key: 'F', label: 'Hold, then throw'}])],
     } : me.hand?.type === 'vac' ? {title: 'Dust vac', keys: [{key: 'Q', label: 'Put away'}]} : null);
 
     if (repeat) {

@@ -6,7 +6,7 @@ import {COMMANDS, DEFAULTS, PLAYERS, PROTOCOL, cleanName, pick, read, refusal} f
 
 const EVERY = 0.1, RESYNC = 4, MAX_TEXT = 200000, HELLO_MS = 15000, SILENT_MS = 25000, AWAY_MS = 30000, PER_SECOND = 70, BURST = 160;
 const PRIVATE = new Set(['friends', 'flags', 'bags', 'rngState', 'savedAt', 'furniture', ...BINDER]);
-const RARE = new Set(['history', 'market']);                              // big and slow to change: sent on change, never repeated
+const RARE = new Set(['history', 'market', 'reviews']);                              // big and slow to change: sent on change, never repeated
 // What a friend's screen needs to know about a person. Everything else about them is the simulation's own business.
 const PERSON = ['id', 'kind', 'name', 'look', 'heading', 'anim', 'speed', 'bag', 'dusty', 'bubble', 'seated', 'patience', 'do', 'entered', 'leaving', 'willDuel', 'duelled', 'holdBy', 'skill', 'hauls', 'till', 'status', 'idle', 'lineUid'];
 // The friend hears about these by comparing copies, so they are not passed on as events.

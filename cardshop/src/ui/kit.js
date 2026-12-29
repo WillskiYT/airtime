@@ -74,6 +74,9 @@ export function createKit(ctx) {
     width: 1, height: 1, 'aria-hidden': 'true',
     draw: [`${kind}:${id}`, (el) => { try { blit(kind === 'product' ? world.productIcon(id, size) : world.furnitureIcon(id, size), el, size, size); } catch (err) { console.error('[ui] picture failed', err); } }],
   });
+  // Big pictures for the shop pages. Drawn a few per frame, because a page shows dozens of them at once.
+  const bigPic = (id, kind = 'product', size = 224) => h('canvas', {width: 1, height: 1, 'aria-hidden': 'true',
+    draw: [`big:${kind}:${id}`, (el) => queue.push([el, el.__draw, () => blit(kind === 'product' ? world.productIcon(id, size) : world.furnitureIcon(id, size), el, size, size)])]});
   const porthole = (id, kind, s) => h('span.port', {style: s ? {'--s': s} : null}, pic(id, 96, kind));
 
   const element = (id, size) => h('span.elt', {style: {'--c': elements[id]?.color || '#777'}, title: elements[id]?.name, html: elementMark(id, size || 0.95)});
@@ -104,5 +107,5 @@ export function createKit(ctx) {
   const market = (id) => sim.marketPrice(id);
   const history = (id) => state.market.products[id]?.hist || [];
   const chance = (target, cents) => clamp(target.product ? sim.buyChance(target.product, Math.round(cents)) : sim.cardBuyChance(target.ref, Math.round(cents)), 0, 1);
-  return {products: PRODUCT, cardPic, paint, pic, porthole, element, elements, info, finish, refName, worth, spare, stockOf, cartonsShort, isLow, market, history, chance, settings};
+  return {products: PRODUCT, cardPic, paint, pic, bigPic, porthole, element, elements, info, finish, refName, worth, spare, stockOf, cartonsShort, isLow, market, history, chance, settings};
 }
