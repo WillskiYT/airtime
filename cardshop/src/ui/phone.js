@@ -153,7 +153,7 @@ export function createPhone(env) {
     open(id = 'home') {
       if (env.isOpen('phone')) return go(id);
       page = id; at = 0; sent = 0; cur = spot = null; want.clear(); env.price.set(null); pages[id]?.enter?.();
-      env.open('phone', {label: 'Phone', on: 'phone', prop: true, walk: true, min: [21, 40], view, key, rate: 2, sound: 'lift'});
+      env.open('phone', {label: 'Phone', on: 'phone', prop: true, walk: true, min: [21, 40], grow: true, view, key, rate: 2, sound: 'lift'});
     },
     toggle() { if (env.isOpen('phone')) env.shut('phone'); else phone.open(); },
   };

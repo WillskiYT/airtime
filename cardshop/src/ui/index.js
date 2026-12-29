@@ -41,7 +41,7 @@ export function createUI(ctx) {
   // Panels ---------------------------------------------------------------------------------------------------------
   //   view() -> vnodes   label   close()   pause: stops the shop clock
   //   key(e) -> true when the panel used the key   solid: clicking outside does not close it   rate: redraws per second
-  //   on: name of the object in the shop the page is laid onto   min: its smallest size in rem   prop: the object is held, so raise it
+  //   on: name of the object in the shop the page is laid onto   min: its smallest size in rem, grow: scale it up instead of giving it more room   prop: the object is held, so raise it
   //   walk: held in one hand, the player keeps walking   near: a note beside a person, moved by place()   wheel(e)
   env.open = (name, o) => {
     for (const x of [...stack]) if (x.walk && x.name !== name) shut(x, true);

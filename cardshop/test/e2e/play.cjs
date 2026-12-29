@@ -81,6 +81,16 @@ const server = http.createServer((q, r) => {                        // assets lo
     ok('a click beside it puts it away', !(await p.locator('.hh-phone').count()) && await st(() => !!document.pointerLockElement));
     await press('Tab', 500); await p.locator('.hh-phone .app', {hasText: 'Album'}).click(); await nap(800); ok('the album opens from the phone, pointer free', await p.locator('.hh-binder').count() === 1 && await st(() => !document.pointerLockElement)); await press('Escape', 400);
     await st(() => document.exitPointerLock()); await nap(400); ok('losing the pointer to Esc opens the menu', await p.locator('.hh-panel .menu').count() === 1); await shot('menu'); await p.locator('.hh-panel button:has-text("Controls")').click(); await nap(200); await shot('controls'); await press('Escape'); await press('Escape');
+    await look(0, 3, 0, 1.5, 9); await p.mouse.click(640, 200); await nap(400); if (await st(() => harbor.ui.phoneUp())) await press('Tab');
+    const leaving = () => st(() => { const e = new Event('beforeunload', {cancelable: true}); window.dispatchEvent(e); return e.defaultPrevented; });
+    await p.keyboard.down('ControlLeft'); await nap(100); const low = await leaving(); await p.keyboard.up('ControlLeft'); await nap(100); ok('closing the tab asks first, only while crouching with Ctrl', low && !(await leaving()));
+    // The phone keeps its narrow layout on every screen, small or huge.
+    for (const [width, height] of [[1024, 640], [1920, 1080], [2560, 1440], [3440, 1440]]) {
+      await p.setViewportSize({width, height}); await nap(500); await st(() => harbor.ui.openTablet('orders')); await nap(1300);
+      const m = await st(() => { const x = document.querySelector('.hh-phone'), r = x.getBoundingClientRect(), a = x.querySelector('.aside').getBoundingClientRect(), l = x.querySelector('.main').getBoundingClientRect(); return {rem: x.offsetWidth / parseFloat(document.documentElement.style.fontSize), stacked: a.top >= l.bottom - 2, spill: [...x.querySelectorAll('button,input,select')].some((n) => { const q = n.getBoundingClientRect(); return q.width && (q.right > r.right + 1 || q.left < r.left - 1); })}; });
+      ok(`phone layout at ${width}x${height}`, m.rem < 22 && m.stacked && !m.spill, JSON.stringify(m)); await st(() => harbor.ui.openTablet()); await nap(300);
+    }
+    await p.setViewportSize({width: 1280, height: 720}); await nap(300);
     await press('Alt+Enter', 700); const big = await st(() => !!document.fullscreenElement); await press('Alt+Enter', 700); ok('Alt+Enter goes full screen and back', big && !(await st(() => !!document.fullscreenElement)));
     }
     if (part === 'all' || part === 'shop') {
@@ -114,6 +124,11 @@ const server = http.createServer((q, r) => {                        // assets lo
     const before = await st(() => harbor.state.totals.sales);
     for (let i = 0; i < 24; i++) { await p.keyboard.press('Space'); await nap(120); if (await st(() => Object.values(harbor.sim.runtime.counters)[0].phase !== 'scan')) break; }
     await nap(500); await shot('payment');
+    const due = () => st(() => { const v = harbor.player.register.view(), c = harbor.sim.runtime.counters[v.uid]; return {method: c.method, v: c.method === 'tap' ? v.entry : (v.given || []).reduce((n, x) => n + x, 0)}; });
+    if (await st(() => { const c = harbor.sim.runtime.counters[harbor.player.counter]; return c.method === 'tap' || c.changeDue > 0; })) {
+      if ((await due()).method === 'tap') { await p.keyboard.press('Digit7'); await p.keyboard.press('Digit3'); } else await p.keyboard.press('Space');
+      await nap(200); const more = await due(); await p.mouse.click(640, 200, {button: 'right'}); await nap(200); const less = await due(); ok('right click takes change or a digit back', less.v < more.v, JSON.stringify([more, less]));
+    } else console.log('     (paid exactly, no change to take back)');
     for (let i = 0; i < 40 && await st((v) => harbor.state.totals.sales === v, before); i++) { await p.keyboard.press('Space'); await nap(120); if (i === 2) await shot('paying'); }
     await nap(500); ok('completes a sale', await st((v) => harbor.state.totals.sales > v, before));
     await p.keyboard.press('Escape'); await nap(500); ok('leaves the counter', await st(() => harbor.player.me.mode === 'walk'));

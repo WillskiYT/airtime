@@ -32,7 +32,7 @@ Grounded and realistic. A real card shop that happens to be a rented unit on an 
 
 ```
 furniture  {uid, type, x, z, rot, slots: [{product, qty} | null], cards: [CardRef+price | null], extra?: {}}
-carton     {uid, kind: 'stock'|'furniture', product, qty, furn, x, z, rot, where: 'floor'|'held'|'rack', rack: {uid, slot} | null}
+carton     {uid, kind: 'stock'|'furniture', product, qty, furn, x, z, rot, where: 'floor'|'held'|'rack', rack: {uid, slot} | null, open?: flaps up, loose?: a handful of packs, only ever held}
 CardRef    {key, grade: null | 1..10, uid: null | gradedUid}         price is cents when for sale
 card key   "<setId>-<num>-<finish>"   num 01..36   finish 0..5
 A slot keeps its product at qty 0: that is the shelf label. Crew only fill labelled slots; clearSlot removes the label.
@@ -111,8 +111,8 @@ Orders     order(lines: [{product, cartons} | {furn, qty}], {toRacks: bool})  (t
 Prices     setPrice(productId, cents)  setCardPrice(furnUid, slot, cents)  suggest(productId)  marketPrice(productId)  cardValue(ref)
            setPriceRule(category, {markup: percent, round: 'none'|'quarter'|'whole'} | null)   rules reprice automatically each morning
            buyChance(productId, cents) -> 0..1   (shown live while the player drags a price)
-Stock      stockSlot(furnUid, slot, cartonUid, n = 1)  unstockSlot(furnUid, slot, cartonUid, n = 1)  clearSlot(furnUid, slot)
-Cartons    pickUp(cartonUid)  putDown(cartonUid, x, z, rot)  toRack(cartonUid, furnUid, slot)  fromRack(furnUid, slot)  recycle(cartonUid)
+Stock      stockSlot(furnUid, slot, cartonUid, n = 1)  unstockSlot(furnUid, slot, cartonUid, n = 1)  clearSlot(furnUid, slot)  takePacks(furnUid, slot): one more pack into the hand, 8 at most
+Cartons    pickUp(cartonUid)  putDown(cartonUid, x, z, rot)  toRack(cartonUid, furnUid, slot)  fromRack(furnUid, slot)  recycle(cartonUid)  openBox(cartonUid, open)  sellKit(cartonUid)
 Furniture  place(cartonUid, x, z, rot)  move(uid, x, z, rot)  pack(uid) -> carton  sell(uid)
 Cards      ripFrom({carton} | {furn, slot}) -> {productId, keys, isNew, values, kind}   showCard(furnUid, slot, ref, price)  takeCard(furnUid, slot)
            sellBulk(keys) (sorting bench: makes a bulk product carton)  loadBot(furnUid, cartonUid)  collectBot(furnUid) -> {keys}
@@ -186,8 +186,8 @@ The player works with objects, not floating windows. All designs are our own. On
 | Orders, furniture, licences, shop, market, bills, price rules | Station console on the inner front wall | Lean in; the screen is the interface |
 | Goals, contracts, events, ship forecast, crew | Notice board on the inner front wall | Lean in; pinned papers and photo cards |
 | Grading | Drop box outside the entrance | Lean in; loupe and form |
-| Binder | Ring binder held in both hands | Pages turn; click a pocket |
-| Everything on the move | Handheld (Tab) | Held in one hand. Opens on what is running low; its other pages are the console and notice board pages (orders, furniture, licences, shop, crew, bills, market, prices), so nobody has to walk to a wall. The wall stations stay as the big-screen version |
+| Card album | Ring binder held in both hands (R) | Pages turn with A and D, ten at a time with Q and E; click a pocket |
+| Everything on the move | Phone (Tab) | A home screen of apps: the console and notice board pages, the album, friends, settings and saving. The pointer is free to tap and the player keeps walking. It is always 21 rem wide and scaled to the screen, so pages keep their narrow layout. The wall stations stay as the big-screen version |
 | Offers | The customer lays cards or money on the nearest surface or holds them out | Small prompt with accept, counter by wheel, refuse |
 | Day report | Printed receipt held in the hand | Scroll it |
 
@@ -195,11 +195,11 @@ The player works with objects, not floating windows. All designs are our own. On
 004  world.pick kinds: 'fixture' {id}   'counterPart' {uid, part}   part: 'key:0'..'key:9' 'key:back' 'key:ok' 'chip:VALUE' 'tray' 'tray:VALUE' 'hand'
      world.fixtureView(id) -> {position, target}   camera pose; places come from FIXTURES in core/layout.js, which must be solid wall
      world.setRegister(view)   every frame at the counter; view = register.view() from core/register.js; shows screen text, chips laid out, hint glow
-     world.prop('binder'|'scanner'|'receipt' | null)   raises or lowers the held object
+     world.prop('binder'|'phone'|'receipt' | null)   raises or lowers the held object
      world.screenQuad(name) -> [4 x {x, y}] | null   screen-space corners, clockwise from top left, in CSS pixels
-                                 name: 'console' 'board' 'gradebox' 'scanner' 'binder' 'receipt'
+                                 name: 'console' 'board' 'gradebox' 'phone' 'binder' 'receipt'
 005  ui.openStation(id)   shows that station's content fitted onto world.screenQuad(id) with a CSS matrix3d transform, so it sits on the object
-     The same fitting is used for scanner, binder and receipt. Text must stay sharp and readable at 1280x720.
+     The same fitting is used for the phone, binder and receipt. Text must stay sharp and readable at 1280x720.
      When a quad is null, fall back to a centred panel so nothing is ever unreachable.
      ui.openCounter(uid) becomes a one-line hint, not a panel.
 ```

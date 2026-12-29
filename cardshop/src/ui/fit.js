@@ -10,11 +10,12 @@ export function quadMatrix(w, h, q) {
   const den = ax * by - bx * ay, g = (sx * by - bx * sy) / den, k = (ax * sy - sx * ay) / den;
   return [(p1.x - p0.x + g * p1.x) / w, (p1.y - p0.y + g * p1.y) / w, 0, g / w, (p3.x - p0.x + k * p3.x) / h, (p3.y - p0.y + k * p3.y) / h, 0, k / h, 0, 0, 1, 0, p0.x, p0.y, 0, 1];
 }
-export function readable(q, min, vw, vh) {
+// grow: the page keeps its smallest size and is drawn larger on a big screen, instead of getting more room.
+export function readable(q, min, vw, vh, grow = false) {
   if (!Array.isArray(q) || q.length !== 4 || !q.every((p) => Number.isFinite(p?.x) && Number.isFinite(p?.y))) return 0;
   for (let i = 0; i < 4; i++) if (cross(q[i], q[(i + 1) % 4], q[(i + 2) % 4]) <= 0) return 0;      // seen from behind, or folded
   if (q.some((p) => p.x < -vw * 0.05 || p.x > vw * 1.05 || p.y < -vh * 0.05 || p.y > vh * 1.05)) return 0;
-  const w = (dist(q[0], q[1]) + dist(q[3], q[2])) / 2, h = (dist(q[0], q[3]) + dist(q[1], q[2])) / 2, s = Math.min(1, w / min[0], h / min[1]);
+  const w = (dist(q[0], q[1]) + dist(q[3], q[2])) / 2, h = (dist(q[0], q[3]) + dist(q[1], q[2])) / 2, s = Math.min(grow ? Infinity : 1, w / min[0], h / min[1]);
   return s < SMALLEST ? 0 : s;
 }
 
@@ -25,7 +26,7 @@ export function fitPanel(p, world, dt) {
   f.t += dt;
   let q = null;
   try { q = world.screenQuad?.(p.on) || null; } catch (err) { if (!f.told) { f.told = true; console.warn('No place for', p.on, err.message); } }
-  const rem = parseFloat(document.documentElement.style.fontSize) || 16, s = q ? readable(q, [p.min[0] * rem, p.min[1] * rem], innerWidth, innerHeight) : 0;
+  const rem = parseFloat(document.documentElement.style.fontSize) || 16, s = q ? readable(q, [p.min[0] * rem, p.min[1] * rem], innerWidth, innerHeight, p.grow) : 0;
   if (!s) {
     // The camera is still leaning in or the hands are still coming up, so wait a moment before showing the page flat.
     const waiting = !f.on && f.t < 0.7 && typeof world.screenQuad === 'function' && !p.flat;

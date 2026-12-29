@@ -400,7 +400,7 @@ export function createPlayer({canvas, state, sim, bus, world, ui, audio, setting
   function onMouseDown(e) {
     canvas.focus?.();
     if (me.frozen) return;
-    if (me.mode === 'counter') { if (e.button === 0) scanAt(e); return; }
+    if (me.mode === 'counter') { if (e.button === 0 || e.button === 2) scanAt(e); return; }
     if (ui.blocking()) return;
     if (ui.phoneUp()) { ui.openTablet(); return; }                   // a click beside the phone puts it away
     if (!locked()) {
@@ -432,7 +432,7 @@ export function createPlayer({canvas, state, sim, bus, world, ui, audio, setting
     if (free() && !ui.phoneUp() && document.hasFocus()) { if (me.mode === 'place') stopPlacing(); open(() => ui.openMenu()); }
   }
   // Ctrl+W cannot be stopped, so someone who crouches with Ctrl and walks forward is asked before the tab closes.
-  const guard = (e) => { if ([...CTRL].some((k) => down.has(k))) e.preventDefault(); };
+  const guard = (e) => { if ([...CTRL].some((k) => down.has(k))) { e.preventDefault(); e.returnValue = ''; } };
   const listeners = [
     [window, 'keydown', onKey], [window, 'keyup', (e) => { down.delete(e.code); if (e.code === 'KeyC') crouch = false; released(e.code); released(e.code.replace('Key', '')); }],
     [window, 'blur', () => { down.clear(); repeat = null; drag = null; crouch = false; }], [window, 'beforeunload', guard],
