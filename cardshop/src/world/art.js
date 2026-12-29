@@ -133,9 +133,6 @@ export function paintFront(g, id, w, h, cards) {
     const art = tryArt(cards, id, w, h);
     if (art) g.drawImage(art, 0, 0, w, h);
     else { SCENE[p.set](g, w, h, col); shade(g, h * 0.55, h, w, h); title(g, SET[p.set].name, w / 2, h * 0.8, w * 0.84, h * 0.09, PAPER, {lines: 2}); fitText(g, p.tier === 'prism' ? 'Prism booster' : 'Booster pack', w / 2, h * 0.9, w * 0.7, h * 0.04, {color: b, ...small}); }
-    // Crimped seals and the soft sheen of foil.
-    for (const y of [0, h * 0.95]) for (let i = 0; i < 26; i++) { g.fillStyle = i % 2 ? 'rgba(255,255,255,.3)' : 'rgba(0,0,0,.28)'; g.fillRect(w * i / 26, y, w / 26, h * 0.05); }
-    g.fillStyle = fade(g, 0, 0, w, h * 0.3, 'rgba(255,255,255,.2)', 'rgba(255,255,255,0)', 'rgba(255,255,255,.13)', 'rgba(0,0,0,.14)'); g.fillRect(0, 0, w, h);
   } else if (p.cat === 'boosterbox') {
     const prism = p.tier === 'prism', pw = h * 0.5, art = tryArt(cards, id.replace('bbox', 'pack').replace('pbox', 'prism'), pw * 2, h * 1.55);
     SCENE[p.set](g, w, h, col); if (prism) { g.save(); g.globalCompositeOperation = 'overlay'; g.fillStyle = fade(g, 0, 0, w, h, '#ff5f8f', '#ffd466', '#6fe8a8', '#5bc8ff', '#a57bff'); g.globalAlpha = 0.45; g.fillRect(0, 0, w, h); g.restore(); }

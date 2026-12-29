@@ -2,7 +2,7 @@
 // number and duel numbers; the plate fills the rest above a name, a rule and the field note.
 import {ELEMENT, elementMark, rarityMark, setMark} from './marks.js';
 import {plate, preparePlate, makeCanvas, lru} from './plate.js';
-import {lightFoil} from './wrap.js';
+import {FOOT, HEAD, lightFoil, paintSeals} from './wrap.js';
 import {cardInfo, duelStats, FINISHES, setName, SPECIES} from '../data/cards.js';
 import {createRng, hash} from '../core/rng.js';
 import {PRODUCT} from '../data/products.js';
@@ -19,10 +19,10 @@ const rgb = (h) => { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 
 const mix = (a, b, t) => { const x = rgb(a), y = rgb(b); return `#${x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, '0')).join('')}`; };
 const alpha = (h, a) => `rgba(${rgb(h).join(',')},${a})`;
 const ramp = (c, x0, y0, x1, y1, stops) => { const g = c.createLinearGradient(x0, y0, x1, y1); stops.forEach((s, i) => (Array.isArray(s) ? g.addColorStop(s[0], s[1]) : g.addColorStop(i / (stops.length - 1), s))); return g; };
-function text(c, str, x, y, {weight = 400, size = 20, max = 0, color = BONE, align = 'left', space = 0, min = 9} = {}) {
+function text(c, str, x, y, {weight = 400, size = 20, max = 0, color = BONE, align = 'left', space = 0, min = 9, stroke = 0} = {}) {
   const set = () => { c.font = `${weight} ${size}px ${FONT}`; if ('letterSpacing' in c) c.letterSpacing = `${(space * size).toFixed(2)}px`; };
   set(); const w = c.measureText(str).width; if (max && w > max) { size = Math.max(min, size * max / w); set(); }
-  c.fillStyle = color; c.textAlign = align; c.textBaseline = 'alphabetic'; c.fillText(str, x, y); const wide = c.measureText(str).width; if ('letterSpacing' in c) c.letterSpacing = '0px';
+  c.fillStyle = color; c.textAlign = align; c.textBaseline = 'alphabetic'; if (stroke) { c.strokeStyle = color; c.lineWidth = stroke; c.strokeText(str, x, y); } else c.fillText(str, x, y); const wide = c.measureText(str).width; if ('letterSpacing' in c) c.letterSpacing = '0px';
   return wide;
 }
 function wrap(c, str, max, size, weight = 400) {
@@ -194,24 +194,27 @@ const FRONT = {                                                              // 
   pack_dawn: 'slagboar', prism_dawn: 'umbershrike', pack_rings: 'comahound', prism_rings: 'shepherdray',
   pack_abyss: 'wickangler', prism_abyss: 'sumpgulper', pack_fall: 'shroudvulture', prism_fall: 'furnacenautilus',
 };
-export const PRINT = {dawn: ['#2a120e', '#d9925f'], rings: ['#13201f', '#a9c0ba'], abyss: ['#0a111c', '#86a3bf'], fall: ['#1c1119', '#c9ab84']};
+// Printed colours of a pack: base, body, and the bright one for lettering.
+const BODY = {dawn: ['#2b0d08', '#7a1f12', '#ffb347'], rings: ['#06211f', '#0d5a52', '#8ff0cf'], abyss: ['#071430', '#12409a', '#8fd0ff'], fall: ['#260d2c', '#6d1f63', '#ffc06a']};
 // `flat` leaves out the light, for the wrapper in the hand, which is lit for real.
 export function packArt(productId, w = 330, h = Math.round(w * 1.545), {flat = false} = {}) {
   w = Math.max(16, Math.round(w)); h = Math.max(16, Math.round(h));
   const p = PRODUCT[productId]; if (!p?.set) return null;                    // only boosters and their boxes carry set art
   const prism = p.tier === 'prism', id = `${prism}|${p.set}|${w}|${h}|${flat}`, hit = packs.get(id); if (hit) return hit;
-  const sp = SPECIES.find((s) => s.line === FRONT[`${prism ? 'prism' : 'pack'}_${p.set}`] && s.phase === 3), [deep, tint] = PRINT[p.set], out = makeCanvas(w, h), c = out.getContext('2d', {willReadFrequently: true}), k = w / 330, H = h / k;
-  c.scale(k, k); c.fillStyle = prism ? ramp(c, 0, 0, 330, H, ['#8b9096', '#c9cdd2', '#9aa0a8', '#dcdee2', '#8d939b']) : deep; c.fillRect(0, 0, 330, H);
-  const y0 = H * (prism ? 0.225 : 0.16), ph = H * (prism ? 0.54 : 0.63), x0 = prism ? 26 : 0, pw = 330 - x0 * 2, art = plate(sp, pw * k, ph * k, prism ? 'nova' : 'std');
-  c.drawImage(art.canvas, x0, y0, pw, ph);
-  if (prism) { c.save(); c.globalCompositeOperation = 'soft-light'; c.globalAlpha = 0.55; const film = ['#7fb4c9', '#a892cf', '#d197a8', '#c9ba7c', '#7fc0a0']; c.fillStyle = ramp(c, 0, 0, 330, H, [...film, ...film, ...film]); c.fillRect(0, 0, 330, H); c.restore(); c.strokeStyle = '#17191b'; c.lineWidth = 1.4; c.strokeRect(x0 - 5, y0 - 5, pw + 10, ph + 10); }
-  else for (const [a, b] of [[y0 - 1, y0 + H * 0.12], [y0 + ph + 1, y0 + ph - H * 0.17]]) { c.fillStyle = ramp(c, 0, a, 0, b, [[0, deep], [1, alpha(deep, 0)]]); c.fillRect(0, Math.min(a, b), 330, Math.abs(a - b)); }
-  const ink = prism ? '#17191b' : '#e9e1d1', top = H * 0.128, foot = H * 0.872;
-  text(c, SET[p.set].name.toUpperCase(), 165, top + (prism ? 14 : 8), {size: 31, weight: 600, align: 'center', space: 0.1, max: 280, color: ink});
-  c.fillStyle = prism ? ink : tint; c.fillRect(135, top + (prism ? 25 : 20), 60, 1.6);
-  if (!prism) text(c, 'FAR SURVEY', 165, H * 0.796, {size: 12.5, weight: 600, align: 'center', space: 0.34, color: tint});
-  setMark(c, p.set, 44, foot, 32, prism ? ink : tint); text(c, prism ? 'Prism booster' : 'Booster', 72, foot + 5.5, {size: 16.5, weight: 600, color: ink}); text(c, '7 cards', 300, foot + 5.5, {size: 16.5, align: 'right', color: prism ? ink : mix(tint, '#ffffff', 0.25)});
-  c.strokeStyle = alpha(prism ? '#17191b' : tint, 0.5); c.lineWidth = 0.9; c.beginPath(); c.moveTo(28, foot - 26); c.lineTo(302, foot - 26); c.stroke();
-  if (!flat) lightFoil(c, out.width, out.height, prism ? 1.15 : 0.9);
+  const sp = SPECIES.find((s) => s.line === FRONT[`${prism ? 'prism' : 'pack'}_${p.set}`] && s.phase === 3), out = makeCanvas(w, h), c = out.getContext('2d', {willReadFrequently: true}), k = w / 330, H = h / k;
+  // Bare silver at both ends, and between them one print from edge to edge: the name, the creature, what is inside.
+  const y0 = H * HEAD, y1 = H * (1 - FOOT), ph = y1 - y0, ay = y0 + ph * 0.17, ah = y1 - ay, [lo, hi, glow] = BODY[p.set], art = plate(sp, 330 * k, ah * k, prism ? 'nova' : 'std');
+  c.scale(k, k); c.fillStyle = lo; c.fillRect(0, 0, 330, H); c.drawImage(art.canvas, 0, ay, 330, ah);
+  c.save(); c.globalCompositeOperation = 'soft-light'; c.fillStyle = ramp(c, 0, y0, 0, y1, [hi, glow, hi]); c.globalAlpha = 0.85; c.fillRect(0, y0, 330, ph); c.restore();
+  if (prism) { c.save(); c.globalCompositeOperation = 'overlay'; c.globalAlpha = 0.5; const film = ['#7fd4f9', '#b892ff', '#ff97b8', '#ffe07c', '#7ff0b0']; c.fillStyle = ramp(c, 0, y0, 330, y1, [...film, ...film]); c.fillRect(0, y0, 330, ph); c.restore(); }
+  c.fillStyle = hi; c.fillRect(0, y0, 330, ay - y0 + 0.5);
+  for (const [a, b, q] of [[ay, ay + ph * 0.17, 1], [y1, y1 - ph * 0.22, 0.92]]) { c.fillStyle = ramp(c, 0, a, 0, b, [[0, alpha(hi, q)], [0.5, alpha(hi, q * 0.5)], [1, alpha(hi, 0)]]); c.fillRect(0, Math.min(a, b), 330, Math.abs(a - b)); }
+  const name = SET[p.set].name.toUpperCase(), ty = y0 + ph * 0.135, face = {size: 54, weight: 800, align: 'center', space: 0.01, max: 290};
+  c.save(); c.lineJoin = 'round'; c.shadowColor = 'rgba(0,0,0,.55)'; c.shadowBlur = 7 * k; c.shadowOffsetY = 3 * k;
+  text(c, name, 165, ty, {...face, color: '#0d0d10', stroke: 9}); c.restore(); text(c, name, 165, ty, {...face, color: glow, stroke: 3.4}); text(c, name, 165, ty, {...face, color: ramp(c, 0, ty - 34, 0, ty + 4, ['#ffffff', '#fbf3de', glow])});
+  const by = y0 + ph * 0.17, bw = prism ? 176 : 164; c.fillStyle = prism ? '#e8eaed' : '#0d0d10'; c.fillRect(165 - bw / 2, by, bw, 19); text(c, prism ? 'PRISM CARD GAME' : 'FAR SURVEY CARD GAME', 165, by + 13.8, {size: 12, weight: 700, align: 'center', space: 0.1, max: bw - 14, color: prism ? '#17191b' : '#f6f0e2'});
+  setMark(c, p.set, 104, y1 - 25, 26, glow); text(c, '7 GAME CARDS', 124, y1 - 18.6, {size: 17.5, weight: 700, space: 0.03, max: 130, color: glow});
+  c.setTransform(1, 0, 0, 1, 0, 0); paintSeals(c, out.width, out.height, flat);
+  if (!flat) lightFoil(c, out.width, out.height, prism ? 1 : 0.75);
   return packs.set(id, out);
 }

@@ -11,12 +11,13 @@ const PRINT = {m: 'paint', c: W, rough: 0.36}, FOIL = {m: 'paint', c: W, rough: 
 
 export function productGeometry() {
   return {
-    // Foil pouch: flat crimped ends, soft pillow in between, a little puckered near the seals.
+    // Foil pack: paper-thin silver ends and a flat slab of cards between them, rounded off at the sides. Slimmer than its place on the shelf.
     pack: mk((g) => {
-      const ys = [0, 0.06, 0.5, 0.94, 1], th = [0.05, 0.12, 1, 0.12, 0.05], last = ys.length - 1;
-      for (const [s, xs, bx] of [[1, [-0.5, -0.36, 0.36, 0.5], [0.06, 0.8, 0.8, 0.06]], [-1, [-0.5, 0.5], [0.06, 0.06]]]) {
+      const ys = [0, 0.07, 0.1, 0.82, 0.85, 1], th = [0.03, 0.03, 0.4, 0.4, 0.03, 0.03], last = ys.length - 1;
+      const xs = [-0.5, -0.45, 0.45, 0.5], bx = [0.3, 1, 1, 0.3];
+      for (const s of [1, -1]) {
         g._begin(FOIL);
-        const id = ys.map((y, j) => xs.map((x, i) => { const dy = (th[Math.min(last, j + 1)] - th[Math.max(0, j - 1)]) / 2; return g._vert(x, y, s * 0.5 * Math.max(0.05, th[j] * bx[i]), x * 1.1 * th[j], -dy * 0.7, s, F[0] + (F[2] - F[0]) * (s > 0 ? x + 0.5 : 0.5 - x), F[1] + (F[3] - F[1]) * y); }));
+        const id = ys.map((y, j) => xs.map((x, i) => { const dy = (th[Math.min(last, j + 1)] - th[Math.max(0, j - 1)]) / 2; return g._vert(x, y, s * 0.5 * Math.max(0.03, th[j] * bx[i]), i === 0 ? -0.9 : i === 3 ? 0.9 : 0, -dy * 0.5, s, F[0] + (F[2] - F[0]) * (s > 0 ? x + 0.5 : 0.5 - x), F[1] + (F[3] - F[1]) * y); }));
         for (let j = 0; j < last; j++) for (let i = 0; i < xs.length - 1; i++) g._quad(id[j][i], id[j][i + 1], id[j + 1][i + 1], id[j + 1][i]);
       }
     }),

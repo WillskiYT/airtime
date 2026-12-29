@@ -1,7 +1,7 @@
 // Everything around the cards while a pack is open in the hand: the softened shop, one light behind a good card, loose foil
 // and the wrapper itself. Light levels only ever ease at a capped speed, so nothing in here can flash or strobe.
 import * as THREE from 'three';
-import {relief, CRIMP} from './wrap.js';
+import {FOOT, HEAD, HOLE, relief, RIBS} from './wrap.js';
 
 const NOISE = `
 float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -56,7 +56,7 @@ export function shreds(cap = 60) {
 }
 
 // The wrapper. Body and tear strip share one grid; the shader cuts both along the same ragged line just under the seal.
-export const TEAR = 1 - CRIMP - 0.022;
+export const TEAR = 1 - HEAD - 0.012;
 let normals = null;
 function normalMap() {
   if (normals) return normals;
@@ -64,8 +64,8 @@ function normalMap() {
   normals = new THREE.DataTexture(d, w, h); normals.minFilter = normals.magFilter = THREE.LinearFilter; normals.needsUpdate = true; return normals;
 }
 export function packMesh(map, w, h, metal = 0) {
-  const g = new THREE.PlaneGeometry(w, h, 36, 24), p = g.attributes.position;
-  for (let i = 0; i < p.count; i++) { const x = p.getX(i) / (w / 2), y = Math.abs(p.getY(i) / (h / 2)), full = Math.min(1, Math.max(0, (1 - y - CRIMP) / 0.3)); p.setZ(i, 0.3 * Math.pow(Math.max(0, 1 - x * x), 0.6) * full * (2 - full)); }
+  const g = new THREE.PlaneGeometry(w, h, 36, 40), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i) / (w / 2), y = 0.5 - p.getY(i) / h, full = Math.min(1, Math.max(0, Math.min(y - HEAD, 1 - FOOT - y) / 0.05)), side = Math.min(1, (1 - Math.abs(x)) / 0.12); p.setZ(i, 0.09 * Math.sqrt(side * (2 - side)) * full * (2 - full)); }
   const u = {map: {value: map}, uRelief: {value: normalMap()}, uTear: {value: 0}, uDir: {value: 1}, uLean: {value: new THREE.Vector2()}, uLeak: {value: 0}, uLeakColor: {value: new THREE.Color('#e8c27a')}, uW: {value: w}, uMetal: {value: metal}, uGrip: {value: 0}};
   const VERT = `
 varying vec2 vUv; varying vec3 vN; uniform float uTear, uDir, uPart, uW;
@@ -79,13 +79,16 @@ float bar(float x, float at, float w) { float q = (x - at) / w; return exp(-q * 
 void main() {
   float cut = ${TEAR.toFixed(4)} + (noise(vec2(vUv.x * 22.0, 2.0)) - 0.5) * 0.010 + (noise(vec2(vUv.x * 110.0, 7.0)) - 0.5) * 0.004;
   float d = cut - vUv.y; if (uPart > 0.5 ? d > 0.0 : d < 0.0) discard;
+  vec2 hole = (vUv - vec2(0.5, ${(1 - HOLE.y).toFixed(4)})) / vec2(${HOLE.w.toFixed(4)}, ${HOLE.h.toFixed(4)}); float slot = max(abs(hole.x), abs(hole.y));
+  if (slot < 0.93 || (abs(hole.x) < 0.36 && hole.y > 0.0 && hole.y < 2.35 - hole.x * hole.x * 4.0)) discard;
   vec3 r = texture2D(uRelief, vUv).rgb; vec2 nr = (r.xy * 255.0 - 128.0) / 127.0; float side = gl_FrontFacing ? 1.0 : -1.0;
-  vec3 n = normalize(vN * side + vec3(nr.x * side, nr.y, 0.0)); vec2 e = n.xy * 1.0 + vec2(uLean.x * 0.34, uLean.y * 0.26);
+  float metal = max(step(${(1 - HEAD).toFixed(4)}, vUv.y), step(vUv.y, ${FOOT.toFixed(4)})), rib = cos(fract((1.0 - vUv.y) * ${(RIBS / HEAD).toFixed(3)}) * 3.14159);
+  vec3 n = normalize(vN * side + vec3(nr.x * side, nr.y + rib * 0.42 * metal, 0.0)); vec2 e = n.xy * 1.0 + vec2(uLean.x * 0.34, uLean.y * 0.26);
   float fine = noise(vUv * vec2(150.0, 230.0)) * 0.10;
   float lit = 0.36 + 0.78 * max(0.0, dot(n, normalize(vec3(-0.40, 0.58, 0.70))));
   // The room in the foil: a tall window to the left, a ceiling strip above, a faint one to the right.
   float env = bar(e.x + fine * 0.2, -0.44 - e.y * 0.25, 0.10) * 0.60 + bar(e.y, 0.40 - e.x * 0.2, 0.075) * 0.48 + bar(e.x, 0.60, 0.13) * 0.24 + bar(e.y, -0.46, 0.16) * 0.10;
-  vec3 art = texture2D(map, vUv).rgb, c = art * lit + (vec3(0.34, 0.345, 0.35) + art * 0.9) * env * (0.75 + uMetal * 0.5);
+  vec3 art = texture2D(map, vUv).rgb, c = art * lit + (vec3(0.34, 0.345, 0.35) + art * 0.9) * env * (0.75 + uMetal * 0.5 + metal * 0.7);
   float s = uDir > 0.0 ? vUv.x : 1.0 - vUv.x, open = smoothstep(0.0, 0.015, uTear - s);
   c = mix(c, vec3(0.70, 0.71, 0.73) * (0.6 + env), open * smoothstep(0.006, 0.0025, abs(d)));
   if (uPart < 0.5) c += uLeakColor * uLeak * open * (exp(-d * 34.0) * 0.8 + exp(-d * 9.0) * 0.18);

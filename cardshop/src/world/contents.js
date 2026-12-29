@@ -259,7 +259,7 @@ export function createContents({scene, state, sim, cards, decalTex, productTex, 
   // Checkout: the visitor sets their goods down one by one, packs on their feet, and each scanned one hops into the bag ----
   const tills = new Map(), spot_ = new THREE.Vector3(), turn_ = new THREE.Quaternion(), into = new THREE.Vector3(TILL.bag.x, 1.09, TILL.bag.z), upright = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), PI);
   const TOP = 1.002, G = TILL.goods;
-  // A pack's shelf size leaves room for a full, puffy bag. Seen from the side on the counter it is as slim as a real one.
+  // A pack's shelf size leaves air around it; the pack itself is this slim.
   const slim = (p) => (p.cat === 'pack' ? [p.size[0], p.size[1], 0.014] : p.size);
   const sizeOf = (it) => (it.type === 'product' ? slim(PRODUCT[it.id]) : [CW, CH, (it.ref || it).grade ? 0.012 : 0.004]);
   // Big things go to the back, packs stand in front, and nothing is put on something else while there is room on the counter.
@@ -296,7 +296,7 @@ export function createContents({scene, state, sim, cards, decalTex, productTex, 
     const p = r.it.type === 'product' ? PRODUCT[r.it.id] : null;
     r.m.compose(r.at, r.q, spot_.setScalar(s));
     const m = M().copy(rec.m).multiply(r.m).multiply(one.makeTranslation(0, -r.size[1] / 2, 0));
-    if (p) m.multiply(two.makeScale(...r.size));
+    if (p) m.multiply(scaleOf(p));
     if (!r.hs) r.hs = p ? [stockPool(p.cat).add(m, {cell: productCell(p.id), color: colourOf(p)})] : addCard(r.it.ref || r.it, m);
     else if (p) stockPool(p.cat).set(r.hs[0], m);
     else r.hs.forEach((h, i) => h.pool.set(h, i ? m : M().copy(m).multiply(two.makeScale(CW, CH, 1))));
