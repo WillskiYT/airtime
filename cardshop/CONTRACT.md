@@ -17,6 +17,10 @@ Grounded and realistic. A real card shop that happens to be a rented unit on an 
 - Assets live in `assets/` next to `index.html` and load by relative URL with a real progress bar. First load under 25 MB in total. The game must still start, with simple stand-ins, if a file fails to load.
 - Interface: dark, flat, tight and quiet. Near-black panels, thin lines, small radii (4 px at most), white text, one amber accent `#e8a33d`, green `#5fb878` for money in, red `#d9534f` for money out. Condensed, businesslike type hierarchy. No bubbles, no thick coloured borders, no bouncing.
 
+## Building B
+
+The unit left of the shop (columns below zero). `leaseLot()` adds modules (-1,0) and (-1,1) with `b: true`, both as stock room. `layout.LOT` holds its entrance (x = -6) and the inner door, near the back of the shop's left wall. Runs between the two buildings are `divider` with `party: true`; only the one at `LOT.link.cz` has a gap. Every gap can sit off centre, so read `run.gap` instead of assuming the middle. Saves from before building B that already grew left keep those modules without `b`, and `lotTaken` is true.
+
 ## Rules for every module
 
 - ES modules, no TypeScript, no new dependencies without 001. Comments explain why, not what.
@@ -106,7 +110,7 @@ Offer: `{customerId, kind: 'sell'|'trade'|'buy', gives: [CardRef], wants: [CardR
 Commands. Each returns `{ok: true, ...data}` or `{ok: false, reason: 'short sentence for a toast'}`:
 ```
 Day        setOpen(bool)  finishDay() -> {report}  startNextDay()
-Orders     order(lines: [{product, cartons} | {furn, qty}], {toRacks: bool})  (toRacks: small fee, goes straight to free rack space)  quote(lines)  buyLicense(productId)  buyModule(cx, cz, kind)  setModuleKind(cx, cz, kind)
+Orders     order(lines: [{product, cartons} | {furn, qty}], {toRacks: bool})  (toRacks: small fee, goes straight to free rack space)  quote(lines)  buyLicense(productId)  buyModule(cx, cz, kind)  setModuleKind(cx, cz, kind)  leaseLot()
            buyStyle(id)  setStyle(slot, id)  payBills()  takeLoan(cents)  repayLoan(cents)
 Prices     setPrice(productId, cents)  setCardPrice(furnUid, slot, cents)  suggest(productId)  marketPrice(productId)  cardValue(ref)
            setPriceRule(category, {markup: percent, round: 'none'|'quarter'|'whole'} | null)   rules reprice automatically each morning
@@ -129,7 +133,7 @@ Ships      forecast() -> [{day, shipId, name, crowd, wants}]   today's and the n
 Contracts  contracts() -> [{id, title, needs, dueDay, reward}]   acceptContract(id)   fillContract(id)
 Prestige   canRelocate() -> {ok, reason, bonus}   relocate()     move to a busier station: keep cards, slabs and crew, gain a lasting bonus
 Goals      goals() -> [{id, title, progress, target, reward, done}]  claimGoal(id)
-Quotes and info: unitCost cardHistory cardBuyChance moduleQuote gradeQuote spare xpNeed topRank unlocksAt billsInfo crewList eventList clockInfo
+Quotes and info: unitCost cardHistory cardBuyChance moduleQuote lotQuote gradeQuote spare xpNeed topRank unlocksAt billsInfo crewList eventList clockInfo
 runtime.player = {x, z} is set by main.js each frame. state.xp counts within the current rank. Crew expose `status` and `idle`.
 Cheat-free helpers: nav.path(from, to), nav.blocked(x, z, r), reachable()
 ```

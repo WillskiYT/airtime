@@ -29,6 +29,7 @@ export function installGoals(S) {
     G('g_licence', 'Buy your first licence', stat('licences'), 1, {money: 2000, xp: 20}),
     G('g_hire',    'Hire someone', stat('hired'), 1, {money: 3000, xp: 40}),
     G('g_module',  'Dock a new module', stat('modules'), 1, {money: 4000, xp: 60}),
+    G('g_lot',     'Rent building B', stat('lot'), 1, {money: 5000, xp: 80}),
     G('g_table',   'Host 10 matches', stat('matches'), 10, {money: 3000, xp: 50}),
     G('g_deals',   'Close 5 deals', stat('deals'), 5, {money: 4000, xp: 60}),
     G('g_contract', 'Fill 3 contracts', stat('contracts'), 3, {money: 8000, xp: 100}),

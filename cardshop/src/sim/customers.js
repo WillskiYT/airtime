@@ -90,7 +90,7 @@ export function installCustomers(S) {
     for (let i = 0, n = S.earlyBirds(); i < n; i++) {
       const p = S.spawn(false);
       if (!p) return;
-      const at = nav.nearest(-1.9 - (i % 5) * 0.75 + rng.range(-0.12, 0.12), 1.3 + Math.floor(i / 5) * 0.8 + rng.range(-0.15, 0.15), 1.5);
+      const at = nav.nearest(-1.9 - (i % 4) * 0.75 + rng.range(-0.12, 0.12), 1.3 + Math.floor(i / 4) * 0.8 + rng.range(-0.15, 0.15), 1.5);
       if (!at) { run.customers.pop(); return; }
       Object.assign(p, {x: at.x, z: at.z, do: 'outside', then: null, goal: null, path: null, speed: 0, anim: 'idle', heading: Math.PI, early: true, t: state.day === 1 ? 700 : rng.range(100, 320), lag: 0.4 + i * rng.range(0.7, 1.3)});
     }

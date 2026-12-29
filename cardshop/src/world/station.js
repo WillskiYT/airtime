@@ -9,7 +9,7 @@ import {casts} from './light.js';
 import {canvas, texture} from './art.js';
 import {SIGN, paintSigns} from './signs.js';
 
-const PI = Math.PI, H = PI / 2, {CELL, WALL, WALL_H, DOOR_W, GATE_W, CONCOURSE: C, PAD} = L;
+const PI = Math.PI, H = PI / 2, {CELL, WALL, WALL_H, DOOR_W, GATE_W, CONCOURSE: C, PAD, LOT} = L;
 const GATE_H = 2.3, DOOR_H = 2.45, CEIL = 4.7, WALLS = 3, RING = 92, CORE = WALL - 0.012, STEEL = '#1d1e20', JOINT = '#0f0f10';
 const TRIM = {steel: 'steel', raw: 'chrome', metal: 'brass', enamel: 'plastic', oak: 'oak'};
 
@@ -93,11 +93,19 @@ export function createStation(scene, state, cards) {
   for (const s of [-1, 1]) leaf.box(0.05, DOOR_H - 0.03, 0.045, {x: s * (lw / 2 - 0.025), y: 0.015, m: 'steel'}); leaf.box(lw, 0.09, 0.045, {y: 0.015, m: 'steel'}); leaf.box(lw, 0.06, 0.045, {y: DOOR_H - 0.075, m: 'steel'});
   for (const s of [-1, 1]) { leaf.cyl(0.011, 0.011, 0.7, {x: -lw / 2 + 0.09, y: 0.78, z: s * 0.05, seg: 10, m: 'chrome', r: 0}); for (const y of [0.84, 1.42]) leaf.cyl(0.007, 0.007, 0.05, {x: -lw / 2 + 0.09, y, z: s * 0.05 - (s > 0 ? 0.05 : 0), rx: H, seg: 6, r: 0, m: 'chrome'}); }
   pane.quad(lw - 0.1, DOOR_H - 0.16, {y: DOOR_H / 2, c: '#dfe9ee'}); pane.quad(0.17, 0.24, {x: 0.22, y: 1.5, z: 0.004, c: '#dfe9ee'});
-  const inst = (geo, mat, name, order = 0) => { const m = new THREE.InstancedMesh(geo, mat, 2); m.name = name; m.frustumCulled = false; m.renderOrder = order; conc.add(m); return m; };
-  const doors = [inst(leaf.build(), paint, 'doors'), inst(pane.build(), glassMat, 'doorGlass', 3)], dm = new THREE.Matrix4(), turn = new THREE.Matrix4().makeRotationY(PI);
-  let doorT = 0;
-  const placeDoors = () => { for (const s of [-1, 1]) { dm.makeTranslation(s * (DOOR_W / 4 + doorT * (DOOR_W / 2 - 0.06)), 0, 0); if (s < 0) dm.multiply(turn); for (const d of doors) d.setMatrixAt(s < 0 ? 0 : 1, dm); } for (const d of doors) d.instanceMatrix.needsUpdate = true; };
-  placeDoors();
+  // Building B's inner door is a pair of steel leaves with a wired window.
+  const slab = new Geo(), port = new Geo(), sw = LOT.door.w / 2 - 0.01, SH = GATE_H - 0.07;
+  slab.box(sw, 1.3, 0.044, {y: 0.012, m: 'steel', c: '#33373b'}); slab.box(sw, SH - 2.0, 0.044, {y: 1.98, m: 'steel', c: '#33373b'}); for (const q of [-1, 1]) slab.box(sw / 2 - 0.14, 0.7, 0.044, {x: q * (sw / 4 + 0.07), y: 1.3, r: 0, m: 'steel', c: '#33373b'});
+  slab.box(sw - 0.02, 0.24, 0.048, {y: 0.02, r: 0.001, m: 'chrome', rough: 0.45}); for (const z of [-1, 1]) slab.box(0.03, 0.5, 0.03, {x: -sw / 2 + 0.08, y: 0.72, z: z * 0.036, m: 'chrome'}); port.quad(0.28, 0.7, {y: 1.65, c: '#dfe9ee'});
+  const inst = (geo, mat, name, n, order = 0) => { const m = new THREE.InstancedMesh(geo, mat, n); m.name = name; m.frustumCulled = false; m.renderOrder = order; conc.add(m); return m; };
+  const glazed = [inst(leaf.build(), paint, 'doors', 4), inst(pane.build(), glassMat, 'doorGlass', 4, 3)], solid = [inst(slab.build(), paint, 'innerDoors', 2), inst(port.build(), glassMat, 'innerDoorGlass', 2, 3)];
+  const GATES = [{x: 0, z: 0, w: DOOR_W, ry: 0, set: glazed, at: 0}, {x: LOT.x, z: 0, w: DOOR_W, ry: 0, set: glazed, at: 2}, {x: LOT.door.x, z: LOT.door.z, w: LOT.door.w, ry: H, set: solid, at: 0}];
+  const dm = new THREE.Matrix4(), base = new THREE.Matrix4(), turn = new THREE.Matrix4().makeRotationY(PI), doorT = [0, 0, 0], working = [true, false, false];
+  const placeDoors = (k) => {
+    const d = GATES[k];
+    for (const s of [-1, 1]) { base.makeRotationY(d.ry).setPosition(d.x, 0, d.z).multiply(dm.makeTranslation(s * (d.w / 4 + doorT[k] * (d.w / 2 - 0.06)), 0, 0)); if (s < 0) base.multiply(turn); for (const m of d.set) m.setMatrixAt(d.at + (s < 0 ? 0 : 1), base); }
+    for (const m of d.set) m.instanceMatrix.needsUpdate = true;
+  };
   const SIGN_AT = {x: 2.05, y: 2.46, w: 1.0, h: 0.37, z: 0.12};
   const signs = ['open', 'closed'].map((k) => { const g = new Geo(); for (const s of [1, -1]) g.within({x: SIGN_AT.x, y: SIGN_AT.y, z: s * SIGN_AT.z, ry: s < 0 ? PI : 0}, () => { g.box(SIGN_AT.w, SIGN_AT.h, 0.03, {mid: true, m: 'gloss'}); g.quad(SIGN_AT.w - 0.02, SIGN_AT.h - 0.02, {z: 0.0155, uv: SIGN[k], glow: k === 'open' ? 2.4 : 0.8}); }); for (const s of [-1, 1]) g.cyl(0.004, 0.004, 0.24, {x: SIGN_AT.x + s * 0.4, y: SIGN_AT.y + 0.18, z: 0.12, seg: 5, r: 0, m: 'steel'}); return add(conc, g.build(), k); });
 
@@ -163,7 +171,11 @@ export function createStation(scene, state, cards) {
       }
     }
     let seed = 1;
-    for (const run of L.walls(state)) {
+    // Building B shows its shut entrance from day one, with a notice that it is to let.
+    const mine = L.hasLot(state), empty = !mine && !L.lotTaken(state), runs = L.walls(state);
+    working[1] = working[2] = mine; for (const m of solid) m.visible = mine; for (const m of glazed) m.count = mine || empty ? 4 : 2; for (const k of [0, 1, 2]) { if (!working[k]) doorT[k] = 0; placeDoors(k); }
+    if (empty) runs.push({x1: LOT.x - 3, z1: 0, x2: LOT.x + 3, z2: 0, nx: 0, nz: -1, kind: 'front', empty: true, gap: {from: (CELL - DOOR_W) / 2, to: (CELL + DOOR_W) / 2}});
+    for (const run of runs) {
       const ux = (run.x2 - run.x1) / CELL, uz = (run.z2 - run.z1) / CELL;
       // side = 1 draws the face towards module a, -1 the other one. spans = [[from, to, y0, y1], ...]
       const face = (side, kind, spans) => {
@@ -181,21 +193,23 @@ export function createStation(scene, state, cards) {
       const cap = (a, b, y0, y1) => { const mid = (a + b) / 2; w.box(ux ? b - a : CORE, y1 - y0, uz ? b - a : CORE, {x: run.x1 + ux * mid, y: y0, z: run.z1 + uz * mid, r: 0, m: 'plaster', c: '#1c1c1d'}); };
       if (run.kind === 'outer') { cap(0, CELL, 0, WALL_H); face(1, kindOf(run.a), [[0, CELL, 0, WALL_H]]); }
       else if (run.kind === 'divider') {
-        const {from, to} = run.gap, spans = [[0, from, 0, WALL_H], [to, CELL, 0, WALL_H], [from, to, GATE_H, WALL_H]];
+        const {from, to} = run.gap || {from: 0, to: 0}, spans = run.gap ? [[0, from, 0, WALL_H], [to, CELL, 0, WALL_H], [from, to, GATE_H, WALL_H]] : [[0, CELL, 0, WALL_H]], mid = (from + to) / 2, wide = to - from;
         for (const q of spans) cap(...q); face(1, kindOf(run.a), spans); face(-1, kindOf(run.b), spans);
-        const shopSide = kindOf(run.a) === 'shop' ? 1 : -1;
-        g.within({x: run.x1 + ux * 3, z: run.z1 + uz * 3, ry: Math.atan2(run.nx * shopSide, run.nz * shopSide)}, () => {
-          for (const s of [-1, 1]) g.box(0.07, GATE_H, WALL + 0.06, {x: s * (GATE_W / 2 - 0.02), ...tm}); g.box(GATE_W + 0.03, 0.07, WALL + 0.06, {y: GATE_H - 0.05, ...tm}); g.box(GATE_W - 0.1, 0.006, WALL + 0.1, {m: 'chrome', rough: 0.5});
-          g.box(0.72, 0.18, 0.02, {y: GATE_H + 0.16, z: t + 0.022, m: 'steel'}); g.quad(0.7, 0.166, {y: GATE_H + 0.25, z: t + 0.033, uv: SIGN.crew, c: '#dddddd', rough: 0.5});
-          // Clear strip curtain, tied half open.
-          for (let i = 0; i < 7; i++) { const x = (i < 4 ? -0.8 + i * 0.1 : 0.4 + (i - 3) * 0.1); gl.push({x: run.x1 + ux * 3, z: run.z1 + uz * 3, ry: Math.atan2(run.nx, run.nz)}); gl.quad(0.13, GATE_H - 0.12, {x, y: GATE_H / 2, z: (i % 2) * 0.012, ry: 0.12, c: '#cfd8d6'}); gl.pop(); }
+        if (!run.gap) continue;
+        const shopSide = !run.party && kindOf(run.a) === 'shop' ? 1 : -1, spot = {x: run.x1 + ux * mid, z: run.z1 + uz * mid};
+        g.within({...spot, ry: Math.atan2(run.nx * shopSide, run.nz * shopSide)}, () => {
+          for (const s of [-1, 1]) g.box(0.07, GATE_H, WALL + 0.06, {x: s * (wide / 2 - 0.02), ...tm}); g.box(wide + 0.03, 0.07, WALL + 0.06, {y: GATE_H - 0.05, ...tm}); g.box(wide - 0.1, 0.006, WALL + 0.1, {m: 'chrome', rough: 0.5});
+          if (run.party) for (const s of [-1, 1]) g.within({ry: s < 0 ? PI : 0}, () => { g.box(0.32, 0.32, 0.02, {y: GATE_H + 0.1, z: t + 0.022, m: 'steel'}); g.quad(0.3, 0.3, {y: GATE_H + 0.26, z: t + 0.033, uv: s > 0 ? SIGN.b : SIGN.bay2, glow: 0.9}); });
+          else { g.box(0.72, 0.18, 0.02, {y: GATE_H + 0.16, z: t + 0.022, m: 'steel'}); g.quad(0.7, 0.166, {y: GATE_H + 0.25, z: t + 0.033, uv: SIGN.crew, c: '#dddddd', rough: 0.5}); }
+          // Clear strip curtain, tied half open. Building B has a proper door instead.
+          if (!run.party) for (let i = 0; i < 7; i++) { const x = (i < 4 ? -0.8 + i * 0.1 : 0.4 + (i - 3) * 0.1); gl.push({...spot, ry: Math.atan2(run.nx, run.nz)}); gl.quad(0.13, GATE_H - 0.12, {x, y: GATE_H / 2, z: (i % 2) * 0.012, ry: 0.12, c: '#cfd8d6'}); gl.pop(); }
         });
       } else {
         // Shop front. The entrance unit keeps solid walls beside the doors for the stations; the others are glass from the kerb up.
-        const x = run.x1 + 3, HEAD = 2.86, SILL = run.gap ? 2.1 : 0.32, spans = run.gap ? [[0, run.gap.from], [run.gap.to, CELL]] : [[0, CELL]];
+        const x = run.x1 + 3, main = x === 0, HEAD = 2.86, SILL = run.gap ? 2.1 : 0.32, spans = run.gap ? [[0, run.gap.from], [run.gap.to, CELL]] : [[0, CELL]];
         for (const [a, b] of spans) {
           const wd = b - a, mid = run.x1 + (a + b) / 2, n = run.gap ? 1 : 4;
-          if (run.gap) { cap(a, b, 0, SILL); face(1, 'shop', [[a, b, 0, SILL]]); for (let i = 0, k = Math.round(wd / 0.07); i < k; i++) g.box(0.044, SILL - 0.16, 0.024, {x: mid - wd / 2 + (i + 0.5) * wd / k, y: 0.13, z: t + 0.012, r: 0.002, skip: ['back'], m: 'oak', c: tone('#7d5c3c', 0.8 + 0.4 * rnd(i * 3 + a * 9))}); g.quad(wd, SILL, {x: mid, y: SILL / 2, z: t + 0.001, m: 'felt', c: '#111112'}); g.box(wd, 0.13, 0.05, {x: mid, z: t + 0.015, m: 'steel'}); }
+          if (run.gap) { cap(a, b, 0, SILL); if (!run.empty) face(1, kindOf(run.a), [[a, b, 0, SILL]]); if (!main) for (let i = 0; i < 4; i++) g.box(wd / 4 - 0.012, SILL - 0.16, 0.024, {x: mid + (i - 1.5) * wd / 4, y: 0.13, z: t + 0.012, r: 0.003, skip: ['back'], m: 'chrome', c: i % 3 ? '#4a4d51' : '#44474b', rough: 0.55, metal: 0.7}); else for (let i = 0, k = Math.round(wd / 0.07); i < k; i++) g.box(0.044, SILL - 0.16, 0.024, {x: mid - wd / 2 + (i + 0.5) * wd / k, y: 0.13, z: t + 0.012, r: 0.002, skip: ['back'], m: 'oak', c: tone('#7d5c3c', 0.8 + 0.4 * rnd(i * 3 + a * 9))}); g.quad(wd, SILL, {x: mid, y: SILL / 2, z: t + 0.001, m: 'felt', c: '#111112'}); g.box(wd, 0.13, 0.05, {x: mid, z: t + 0.015, m: 'steel'}); }
           else { g.box(wd, SILL, WALL, {x: mid, m: 'steel'}); g.box(wd, 0.03, 0.34, {x: mid, y: SILL, z: -0.06, m: 'oak'}); }
           g.box(wd, 0.05, WALL + 0.02, {x: mid, y: SILL - 0.02, m: 'steel'}); g.box(wd, WALL_H - HEAD, WALL, {x: mid, y: HEAD, m: 'steel'});
           for (let i = 0; i <= n; i++) g.box(0.06, HEAD - SILL, 0.1, {x: mid - wd / 2 + 0.03 + i * (wd - 0.06) / n, y: SILL, m: 'steel', c: bar});
@@ -203,18 +217,23 @@ export function createStation(scene, state, cards) {
         }
         for (const s of [-1, 1]) g.box(0.16, WALL_H, WALL + 0.08, {x: x + s * 2.94, z: 0.03, m: 'steel', c: '#232427'});
         if (run.gap) {
-          for (const s of [-1, 1]) g.box(0.07, HEAD, WALL + 0.05, {x: s * (DOOR_W / 2 + 0.03), z: 0.0, ...tm}); g.box(DOOR_W + 0.13, 0.08, WALL + 0.05, {y: DOOR_H, ...tm}); g.box(DOOR_W, WALL_H - HEAD, WALL, {y: HEAD, m: 'steel'});
-          gl.quad(DOOR_W, HEAD - DOOR_H - 0.08, {y: (HEAD + DOOR_H + 0.08) / 2, c: '#dfe9ee'}); g.box(DOOR_W - 0.02, 0.006, WALL, {m: 'chrome', rough: 0.5});
+          g.push({x}); for (const s of [-1, 1]) g.box(0.07, HEAD, WALL + 0.05, {x: s * (DOOR_W / 2 + 0.03), z: 0.0, ...tm}); g.box(DOOR_W + 0.13, 0.08, WALL + 0.05, {y: DOOR_H, ...tm}); g.box(DOOR_W, WALL_H - HEAD, WALL, {y: HEAD, m: 'steel'});
+          gl.quad(DOOR_W, HEAD - DOOR_H - 0.08, {x, y: (HEAD + DOOR_H + 0.08) / 2, c: '#dfe9ee'}); g.box(DOOR_W - 0.02, 0.006, WALL, {m: 'chrome', rough: 0.5});
           for (const z of [0.72, -0.62]) { g.box(1.9, 0.012, 0.95, {z, r: 0.004, m: 'carpet', c: '#1f2022'}); for (const s of [-1, 1]) g.box(1.94, 0.013, 0.02, {z: z + s * 0.48, r: 0.003, m: 'rubber'}); }
-          g.box(0.21, 0.29, 0.008, {x: 1.24, y: 1.42, z: t + 0.03, m: 'steel'}); g.quad(0.2, 0.28, {x: 1.24, y: 1.565, z: t + 0.0345, uv: SIGN.hours, rough: 0.4});
+          if (main) { g.box(0.21, 0.29, 0.008, {x: 1.24, y: 1.42, z: t + 0.03, m: 'steel'}); g.quad(0.2, 0.28, {x: 1.24, y: 1.565, z: t + 0.0345, uv: SIGN.hours, rough: 0.4}); }
+          else {
+            g.box(0.52, 0.52, 0.07, {y: 2.94, z: 0.6, m: 'steel'}); g.quad(0.47, 0.47, {y: 3.2, z: 0.636, uv: SIGN.b, glow: run.empty ? 0.35 : 1.9});
+            if (run.empty) { g.box(DOOR_W + 0.1, HEAD, 0.02, {z: -0.12, r: 0, m: 'matte', c: '#0b0c0d'}); g.box(1.0, 0.84, 0.012, {x: -2.05, y: 1.1, z: t + 0.026, r: 0.002, m: 'paper'}); g.quad(0.98, 0.817, {x: -2.05, y: 1.52, z: t + 0.0325, uv: SIGN.letB, rough: 0.7}); }
+            else { g.box(0.72, 0.18, 0.02, {x: -2.05, y: 1.5, z: t + 0.03, m: 'steel'}); g.quad(0.7, 0.166, {x: -2.05, y: 1.59, z: t + 0.041, uv: kindOf(run.a) === 'storage' ? SIGN.crew : SIGN.hours, c: '#dddddd', rough: 0.5}); }
+          }
           // Down-lights in the soffit over the entrance.
-          g.box(3.4, 0.06, 0.62, {y: 2.91, z: 0.36, m: 'steel'}); for (const q of [-1.2, -0.4, 0.4, 1.2]) { g.disc(0.045, 0.045, {x: q, y: 2.909, z: 0.34, rx: H, c: '#ffe0b4', glow: 6, seg: 14}); T.glows.push([q, 2.87, 0.34, 0.3, '#ffc98a', 0.22]); }
+          g.box(3.4, 0.06, 0.62, {y: 2.91, z: 0.36, m: 'steel'}); for (const q of [-1.2, -0.4, 0.4, 1.2]) { g.disc(0.045, 0.045, {x: q, y: 2.909, z: 0.34, rx: H, c: '#ffe0b4', glow: run.empty ? 0.2 : 6, seg: 14}); if (!run.empty) T.glows.push([x + q, 2.87, 0.34, 0.3, '#ffc98a', 0.22]); } g.pop();
         }
       }
     }
     // Units nobody rents yet: rolled-down shutters.
     for (let cx = L.GRID.minX; cx <= L.GRID.maxX; cx++) {
-      if (L.moduleAt(state, cx, 0)) continue;
+      if (L.moduleAt(state, cx, 0) || (empty && cx * CELL === LOT.x)) continue;
       const x = cx * CELL;
       for (let i = 0; i < 29; i++) g.box(5.62, 0.098, 0.03, {x, y: 0.09 + i * 0.1, z: 0.0, r: 0.012, skip: ['back', 'left', 'right'], m: 'chrome', c: '#6c6f72', rough: 0.52, metal: 0.75}); g.box(5.62, 0.09, 0.05, {x, z: 0.005, m: 'steel'}); g.box(6, 0.24, 0.24, {x, y: 2.96, z: 0.03, m: 'steel'});
       for (const s of [-1, 1]) g.box(0.2, WALL_H, 0.2, {x: x + s * 2.9, z: 0.02, m: 'steel', c: '#232427'}); g.box(0.14, 0.05, 0.05, {x, y: 0.1, z: 0.035, m: 'chrome'});
@@ -232,8 +251,10 @@ export function createStation(scene, state, cards) {
     sphere() { box.makeEmpty(); for (const m of state.modules) { box.expandByPoint(new THREE.Vector3(m.cx * CELL - 3, 0, -m.cz * CELL)); box.expandByPoint(new THREE.Vector3(m.cx * CELL + 3, WALL_H, -(m.cz + 1) * CELL)); } return box.getBoundingSphere(sphere).clone(); },
     repaintSigns() { paintSigns(signCv, state, cards); signTex.needsUpdate = true; },
     update(dt, nearDoor) {
-      const want = nearDoor ? 1 : 0;
-      if (Math.abs(want - doorT) > 0.001) { doorT += Math.sign(want - doorT) * Math.min(Math.abs(want - doorT), dt * 2.2); placeDoors(); }
+      for (let k = 0; k < 3; k++) {
+        const gap = (nearDoor[k] && working[k] ? 1 : 0) - doorT[k];
+        if (Math.abs(gap) > 0.001) { doorT[k] += Math.sign(gap) * Math.min(Math.abs(gap), dt * 2.2); placeDoors(k); }
+      }
       signs[0].visible = !!state.open; signs[1].visible = !state.open;
     },
   };

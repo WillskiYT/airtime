@@ -1,5 +1,5 @@
 // Plays the built game in a real browser with real key and mouse input.
-// Usage: node test/e2e/play.cjs OUTDIR [hands|shop|cards|duel|day]   the parts are independent, so they can run side by side
+// Usage: node test/e2e/play.cjs OUTDIR [hands|lot|shop|cards|duel|day]   the parts are independent, so they can run side by side
 // PICS=0 skips the screenshots, which are very slow without a graphics card.
 const {chromium} = require('playwright'), path = require('path');
 const http = require('http'), fs = require('fs');
@@ -92,6 +92,18 @@ const server = http.createServer((q, r) => {                        // assets lo
     }
     await p.setViewportSize({width: 1280, height: 720}); await nap(300);
     await press('Alt+Enter', 700); const big = await st(() => !!document.fullscreenElement); await press('Alt+Enter', 700); ok('Alt+Enter goes full screen and back', big && !(await st(() => !!document.fullscreenElement)));
+    }
+    if (part === 'all' || part === 'lot') {
+    const at = () => st(() => ({x: harbor.player.me.x, z: harbor.player.me.z})), walk = async (ms) => { await p.keyboard.down('KeyW'); await nap(ms); await p.keyboard.up('KeyW'); await nap(200); };
+    const mine = () => st(() => harbor.state.modules.filter((m) => m.b).length), prompt = () => p.locator('.hh-prompt').innerText().catch(() => '');
+    await look(-6, 2.4, -6, 1.3, 0); ok('the empty unit says what it is, and is locked at first', /Building B/i.test(await prompt()) && /rank/i.test(await prompt())); await shot('b-to-let');
+    await p.mouse.click(640, 360); await nap(200); await walk(900); ok('its door stays shut', !(await mine()) && (await at()).z > 0, JSON.stringify(await at()));
+    await st(() => { harbor.state.level = 5; harbor.state.money = 5e5; }); await look(-6, 2.4, -6, 1.3, 0); await p.mouse.click(640, 360); await nap(300); ok('one click only asks', !(await mine()) && /again/i.test(await prompt()));
+    await p.mouse.click(640, 360); await nap(500); ok('a second click rents it', await mine() === 2 && await st(() => harbor.state.money) === 4e5); await shot('b-rented');
+    await walk(2600); ok('walks in from the concourse', (await at()).z < -1.5, JSON.stringify(await at())); await look(-7.5, -2, -3.5, 1.3, -10.5); await shot('b-inside');
+    await look(-4.6, -4, -3, 1.4, -4); await walk(1500); ok('the wall between them is solid', (await at()).x < -3.2, JSON.stringify(await at()));
+    await look(-5, -10.55, -3, 1.4, -10.55); await walk(2400); ok('walks through the inner door into the shop', (await at()).x > -2.4, JSON.stringify(await at()));
+    await look(-0.5, -9.4, -3, 1.3, -10.55); await shot('b-inner-door'); await look(-1.6, -10.55, -3, 1.4, -10.55); await walk(1800); ok('and back again', (await at()).x < -3.6, JSON.stringify(await at()));
     }
     if (part === 'all' || part === 'shop') {
     const z0 = await st(() => harbor.player.me.z); await p.keyboard.down('KeyW'); await nap(700); await p.keyboard.up('KeyW');

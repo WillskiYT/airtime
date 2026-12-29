@@ -16,7 +16,7 @@ export function createPlayer({canvas, state, sim, bus, world, ui, audio, setting
   const cam = world.camera, ray = new THREE.Raycaster(), centre = new THREE.Vector2(0, 0), mouse = new THREE.Vector2();
   const down = new Set();
   const me = {x: L.SPAWN.x, z: L.SPAWN.z, yaw: L.SPAWN.yaw, pitch: 0, vx: 0, vz: 0, bob: 0, y: 0, vy: 0, eye: EYE, mode: 'walk', hand: null, frozen: false};
-  let boxes = null, context = null, hit = null, placing = null, counterUid = null, camBlend = 1, repeat = null, drag = null, stepAt = 0, since = 0, crouch = false, boxed = 0;
+  let boxes = null, context = null, hit = null, placing = null, counterUid = null, camBlend = 1, repeat = null, drag = null, stepAt = 0, since = 0, crouch = false, boxed = 0, leasing = 0;
   const from = {p: new THREE.Vector3(), q: new THREE.Quaternion()};
   const register = createRegister({sim, audio, toast: (t, tone) => ui.toast(t, tone)});
   let station = null;
@@ -237,6 +237,12 @@ export function createPlayer({canvas, state, sim, bus, world, ui, audio, setting
     const name = cartonName(c), r = say(sim.sellKit(c.uid));
     if (r.ok) { audio.play('coins'); ui.toast(r.pending ? `${name} sold` : `${name} sold for ${fmt(r.refund)}`, 'good'); }
   }
+  // Renting building B takes two clicks, because it is a lot of money.
+  function leaseLot() {
+    if (leasing < performance.now()) { leasing = performance.now() + 4000; audio.play('tick'); context = null; return; }
+    leasing = 0; const r = say(sim.leaseLot());
+    if (r.ok) ui.toast('Building B is yours. The new door is at the back of your left wall', 'good');
+  }
   const sellKey = (c) => K('C', `Sell for ${fmt(sim.kitValue(c))}`, () => sellKit(c));
   // Packs straight off the shelf, up to a handful.
   function grab(f, slot) {
@@ -263,6 +269,11 @@ export function createPlayer({canvas, state, sim, bus, world, ui, audio, setting
     }
 
     switch (h.kind) {
+      case 'lease': {
+        const q = sim.lotQuote(), ready = state.level >= q.level;
+        return {title: 'Building B', detail: `Twelve by six metres of stock room with its own entrance and a door into your shop. ${fmt(q.cost)} once and ${fmt(q.rent)} rent a day.${ready ? '' : ` Unlocks at rank ${q.level}.`}`,
+          keys: ready && !c ? [K('LMB', leasing > performance.now() ? 'Click again to rent it' : 'Rent it', leaseLot)] : []};
+      }
       case 'openSign': return {
         title: state.open ? 'Shop is open' : 'Shop is closed',
         keys: [K('LMB', state.open ? 'Close up' : 'Open the shop', () => say(sim.setOpen(!state.open)))],

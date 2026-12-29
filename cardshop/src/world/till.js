@@ -24,9 +24,10 @@ export function chipGeometry() {
 export function createTill({scene, decalTex}) {
   const group = new THREE.Group(); group.name = 'till'; group.visible = false; group.matrixAutoUpdate = false; scene.add(group);
   const cv = canvas(1024, 512), g = cv.getContext('2d'), tex = texture(cv, {aniso: 8}), live = surface({map: tex}), chipMat = surface({map: decalTex, cell: true, inShelf: true});
-  const uv = (x, y, w, h) => [x / 1024, 1 - (y + h) / 512, (x + w) / 1024, 1 - y / 512], SCREEN = [0, 0, 600, 390], READER = [612, 0, 400, 196];
+  const uv = (x, y, w, h) => [x / 1024, 1 - (y + h) / 512, (x + w) / 1024, 1 - y / 512], SCREEN = [0, 0, 600, 390], READER = [612, 0, 400, 196], POLE = [0, 400, 600, 100];
   const s = TILL.screen, r = TILL.reader, face = new Geo();
   face.within({x: s.x, y: s.y, z: s.z, ry: PI - s.turn}, () => face.within({rx: -s.tilt}, () => face.quad(s.w, s.h, {z: 0.0006, uv: uv(...SCREEN), glow: 1.5}))); face.within(partFrame(r), () => face.quad(r.w - 0.044, 0.084, {y: 0.14, z: 0.0032, uv: uv(...READER), glow: 1.25}));
+  face.within({x: TILL.pole.x, y: TILL.pole.y, z: TILL.pole.z, rx: -0.12}, () => face.quad(TILL.pole.w, TILL.pole.h, {z: 0.0296, uv: uv(...POLE), glow: 1.6}));
   const screens = new THREE.Mesh(face.build(), live); screens.name = 'till:screens'; screens.frustumCulled = false; group.add(screens);
   // A thin amber outline marks the part to press next.
   const frame = new Geo(); for (const q of [-1, 1]) { const o = {uv: uv(700, 300, 40, 40), c: '#ffa21f', glow: 2.6}; frame.quad(1.06, 0.06, {y: q * 0.5, ...o}); frame.quad(0.06, 1, {x: q * 0.5, ...o}); } const ring = new THREE.Mesh(frame.build(), live); ring.name = 'till:hint'; ring.matrixAutoUpdate = false; ring.frustumCulled = false; group.add(ring);
@@ -49,6 +50,8 @@ export function createTill({scene, decalTex}) {
     const [rx, ry, rw, rh] = READER; g.fillStyle = '#b9c2ac'; g.fillRect(rx, ry, rw, rh);
     if (v.phase === 'pay' && tap) { text('Enter amount', rx + 22, ry + 40, rw - 44, 42, '#2b3227', 'left', 600); text(fmt(v.entry), rx + rw - 22, ry + 122, rw - 44, 92, '#12160f', 'right'); }
     else text(v.phase === 'pay' ? 'Paying with chips' : 'Ready', rx + rw / 2, ry + rh / 2, rw - 40, 56, '#1d221a', 'center');
+    // What the customer reads on the pole: the running total, then their change.
+    const [px, py, pw, ph] = POLE, cash = v.phase === 'pay' && !tap; g.fillStyle = '#04110d'; g.fillRect(px, py, pw, ph); text(cash ? 'Change' : 'Total', px + 24, py + ph / 2, 230, 50, '#58e0b0'); text(fmt(cash ? v.changeDue : v.phase === 'pay' ? v.total : (v.items || []).reduce((a, i) => a + (i.scanned ? i.price || 0 : 0), 0)), px + pw - 24, py + ph / 2, 330, 72, '#7dffd0', 'right');
     tex.needsUpdate = true;
   }
   const lay = (v, x, y, z, turn = 0) => { const big = v >= 500; chips[big ? 'big' : 'small'].push(compose({x, y, z, ry: PI + turn}, m), [1, 1, 1], null, cellOf(v)); };

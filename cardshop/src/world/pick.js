@@ -90,6 +90,7 @@ export function createPicker({state, sim, contents, crowd, station, hand, dish =
       }
       const s = station.signAt;
       take(box(o, d, s.x - s.w / 2 - 0.04, s.x + s.w / 2 + 0.04, s.y - s.h / 2 - 0.05, s.y + s.h / 2 + 0.05, -s.z - 0.05, s.z + 0.05), 'openSign', null, null);
+      if (!L.hasLot(state) && !L.lotTaken(state)) take(box(o, d, L.LOT.x - L.DOOR_W / 2, L.LOT.x + L.DOOR_W / 2, 0, 2.45, -0.1, 0.1), 'lease', null, null);
       for (const q of L.FIXTURES) { const s = Math.cos(q.heading) > 0 ? 1 : -1; if (d.z * s < 0) { best = best || null; const t = box(o, d, q.x - q.w / 2, q.x + q.w / 2, q.y - q.h / 2, q.y + q.h / 2, Math.min(q.z, q.z - s * 0.12), Math.max(q.z, q.z - s * 0.12)); if (t >= 0 && (!best || t < best.distance)) best = {kind: 'fixture', id: q.id, uid: null, slot: null, point: null, distance: t}; } }
       for (const b of (walls ||= L.wallBoxes(state))) take(box(o, d, b.x0, b.x1, 0, L.WALL_H, b.z0, b.z1), 'wall', null, null);
       if (d.y < -EPS) {

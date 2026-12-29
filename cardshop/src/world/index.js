@@ -115,6 +115,7 @@ export function createWorld({renderer, state, sim, bus, cards, settings = {}}) {
       const c = state.cartons.find((x) => x.uid === hit.uid);
       if (c) { const y = contents.levelOf(c.uid) * CARTON[1]; bracket(compose({x: c.x, z: c.z, y, ry: c.rot * PI / 2}, frame), -CARTON[0] / 2 - e, CARTON[0] / 2 + e, 0.004, CARTON[1] + e, -CARTON[2] / 2 - e, CARTON[2] / 2 + e); }
     } else if (hit.kind === 'openSign') { const s = station.signAt, face = camera.position.z > 0 ? 1 : -1; bracket(frame.identity(), s.x - s.w / 2 - e, s.x + s.w / 2 + e, s.y - s.h / 2 - e, s.y + s.h / 2 + e, 0, face * (s.z + 0.04), true); }
+    else if (hit.kind === 'lease') bracket(frame.identity(), L.LOT.x - L.DOOR_W / 2, L.LOT.x + L.DOOR_W / 2, 0.02, 2.45, 0, 0.12, true);
     else if (hit.kind === 'dust') { const d = state.dust.find((x) => x.id === hit.uid); if (d) bracket(frame.identity(), d.x - 0.26, d.x + 0.26, 0.012, 0.12, d.z - 0.24, d.z + 0.24); }
   }
 
@@ -146,15 +147,16 @@ export function createWorld({renderer, state, sim, bus, cards, settings = {}}) {
     for (const c of Object.values(sim?.runtime?.counters || {})) if (c.customerId === p.id) return c.method === 'tap' ? 'card' : c.operator === (sim.me?.() || 'player') ? null : 'chips';
     return null;
   };
-  const near = (p) => Math.abs(p.x) < 1.5 && Math.abs(p.z) < 1.7;
+  // The three sliding doors: the shop's, building B's, and the one between them.
+  const near = [(p) => Math.abs(p.x) < 1.5 && Math.abs(p.z) < 1.7, (p) => Math.abs(p.x - L.LOT.x) < 1.5 && Math.abs(p.z) < 1.7, (p) => Math.abs(p.x - L.LOT.door.x) < 1.6 && Math.abs(p.z - L.LOT.door.z) < 1.2];
   const pops = new Map(), mat = new THREE.Matrix4();
   function drawPeople(dt) {
-    let door = near(camera.position);
+    const door = near.map((f) => f(camera.position));
     const run = sim?.runtime || {}, offers = run.offers || {}, queue = [];
     crowd.begin(camera); bubbles.begin(); contents.carry.begin();
     for (const list of [run.customers || [], run.crew || [], run.mates || []]) for (const p of list) {
       const v = crowd.draw(p, dt, t, seatOf(p), gift(p, offers[p.id])), top = crowd.height(v);
-      if (near(p)) door = true;
+      for (let i = 0; i < 3; i++) if (!door[i] && near[i](p)) door[i] = true;
       if (!v.y) shadows.push(v.x, 0.014, v.z, 0.66 * v.scale, CELL.shadow, 0.02, 0.018, 0.016, 0.6, 1);
       if (ring === p.id) lights.push(v.x, 0.02, v.z, 1.05 + Math.sin(t * 5) * 0.05, CELL.ringglow, 0.94, 0.62, 0.22, 0.7, 1);
       // Speech bubble, else an open offer, else a clock once patience runs low.

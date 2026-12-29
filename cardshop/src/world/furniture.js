@@ -58,9 +58,10 @@ const frameLegs = (g, w, d, h) => { for (const sx of [-1, 1]) { for (const sz of
 
 // Counter-top parts, shared with picking and the live screens. Counter space: staff stand at -z, so +x is their left.
 export const TILL = {
-  reader: {x: -0.33, y: 1.012, z: -0.225, tilt: 0.62, w: 0.216, d: 0.4, key: 0.056, step: 0.0635},
-  drawer: {x: 0.39, y: 1.012, z: -0.24, tilt: 0.2, w: 0.6, d: 0.27},
-  dish: {x: 0.0, z: -0.2, w: 0.27, d: 0.2}, screen: {x: -0.68, y: 1.3, z: 0.0, w: 0.4, h: 0.26, turn: 0.42, tilt: 0.16}, hand: {x: 0, y: 1.16, z: 0.46, r: 0.17},
+  reader: {x: 0, y: 1.012, z: -0.225, tilt: 0.62, w: 0.216, d: 0.4, key: 0.056, step: 0.0635},
+  drawer: {x: -0.46, y: 1.012, z: -0.24, tilt: 0.2, w: 0.6, d: 0.27},
+  dish: {x: 0.31, z: -0.2, w: 0.27, d: 0.2}, screen: {x: -0.46, y: 1.345, z: 0.05, w: 0.4, h: 0.26, turn: 0.3, tilt: 0.2}, hand: {x: 0, y: 1.16, z: 0.46, r: 0.17},
+  pole: {x: -0.74, y: 1.45, z: 0.31, w: 0.2, h: 0.034},
 };
 // Keys in reader space: x to the cashier's right, y up the sloped face.
 export const KEYS = [['1', '2', '3'], ['4', '5', '6'], ['7', '8', '9'], ['back', '0', 'ok']].flatMap((row, r) => row.map((k, c) => ({part: `key:${k}`, x: (c - 1) * TILL.reader.step, y: 0.052 - r * TILL.reader.step})));
@@ -68,14 +69,17 @@ export const TRAYS = CHIPS.map((v, i) => { const big = v >= 500, n = big ? 5 : 6
 // Turns a counter part's own frame (x right, y up the slope, z out of it) into counter space.
 export const partFrame = (p) => ({x: p.x, y: p.y + Math.sin(p.tilt) * p.d / 2, z: p.z, ry: PI, rx: -(H - p.tilt)});
 
-export // Packing tape over the seam of a storage carton, folded a little way down the front.
+// Packing tape over the seam of a storage carton, folded a little way down the front.
 const tape = (g, x, y, d, drop) => { const o = {m: 'gloss', c: '#8f6d45', rough: 0.3}; g.quad(0.05, d, {x, y: y + 0.0008, rx: -H, ...o}); g.quad(0.05, drop, {x, y: y - drop / 2, z: d / 2 + 0.0008, ...o}); };
 const MODELS = {
   counter(g) {
-    g.box(1.66, 0.09, 0.62, {m: 'steel'}); g.box(1.74, 0.85, 0.72, {y: 0.09, z: 0.01, m: 'steel', c: '#202123'});
-    for (let i = 0; i < 25; i++) g.box(0.046, 0.8, 0.02, {x: -0.84 + i * 0.07, y: 0.12, z: 0.376, r: 0.002, skip: ['back'], m: 'oak', c: i % 3 ? '#8d6a45' : '#7c5c3b'});
-    for (const s of [-1, 1]) for (let i = 0; i < 10; i++) g.box(0.02, 0.8, 0.046, {x: s * 0.876, y: 0.12, z: -0.32 + i * 0.07, r: 0.002, m: 'oak', c: i % 3 ? '#8d6a45' : '#7c5c3b'});
-    g.box(1.8, 0.045, 0.8, {y: 0.955, r: 0.004, m: 'walnut', c: '#5c4130', rough: 0.36}); g.box(1.72, 0.006, 0.012, {y: 0.944, z: 0.38, r: 0, c: LED, glow: 3});
+    // Black shop counter with a bright metal edge round the top, a rail below it and light under the lip.
+    const edge = {m: 'plastic', c: '#c9ccce', rough: 0.42}, panel = {m: 'steel', c: '#232528', rough: 0.6};
+    g.box(1.66, 0.09, 0.62, {m: 'steel'}); g.box(1.76, 0.865, 0.74, {y: 0.09, r: 0.002, ...panel});
+    for (const x of [-0.5867, 0, 0.5867]) { g.box(0.574, 0.6, 0.014, {x, y: 0.105, z: 0.374, r: 0.002, skip: ['back'], ...panel, c: '#2a2c30'}); g.box(0.574, 0.2, 0.014, {x, y: 0.745, z: 0.374, r: 0.002, skip: ['back'], ...panel, c: '#1b1d1f'}); }
+    for (const s of [-1, 1]) for (const [y, h, c] of [[0.105, 0.6, '#2a2c30'], [0.745, 0.2, '#1b1d1f']]) g.box(0.014, h, 0.7, {x: s * 0.884, y, r: 0.002, ...panel, c});
+    for (const s of [-1, 1]) { for (const z of [-1, 1]) g.box(0.02, 0.862, 0.02, {x: s * 0.885, y: 0.09, z: z * 0.375, ...edge}); g.box(0.016, 0.018, 0.74, {x: s * 0.888, y: 0.716, ...edge}); } g.box(1.78, 0.018, 0.016, {y: 0.716, z: 0.378, ...edge});
+    g.box(1.8, 0.045, 0.8, {y: 0.955, r: 0.004, m: 'gloss', c: '#17181a', rough: 0.34}); for (const s of [-1, 1]) { g.box(1.806, 0.02, 0.01, {y: 0.968, z: s * 0.4, r: 0.002, ...edge}); g.box(0.01, 0.02, 0.8, {x: s * 0.9, y: 0.968, r: 0.002, ...edge}); } g.box(1.72, 0.006, 0.012, {y: 0.944, z: 0.386, r: 0, c: LED, glow: 3});
     // Staff side: shelf with bags and a cupboard.
     g.box(1.62, 0.7, 0.01, {y: 0.16, z: -0.356, r: 0, m: 'matte', c: '#121314'}); g.box(0.78, 0.66, 0.02, {x: 0.42, y: 0.18, z: -0.36, m: 'steel'}); g.box(0.78, 0.02, 0.03, {x: -0.42, y: 0.52, z: -0.362, m: 'oak'}); g.box(0.02, 0.2, 0.02, {x: 0.1, y: 0.42, z: -0.38, m: 'chrome'});
     // Rubber mat for goods, scan window, change dish.
@@ -83,15 +87,22 @@ const MODELS = {
     const q = TILL.dish; g.box(q.w, 0.008, q.d, {x: q.x, y: 1, z: q.z, r: 0.003, m: 'hide', c: '#3a2a22'}); for (const s of [-1, 1]) { g.box(q.w, 0.014, 0.008, {x: q.x, y: 1, z: q.z + s * q.d / 2, r: 0.002, m: 'hide'}); g.box(0.008, 0.014, q.d + 0.008, {x: q.x + s * q.w / 2, y: 1, z: q.z, r: 0.002, m: 'hide'}); }
     // Stand-up scanner on a weighted foot.
     g.cyl(0.042, 0.05, 0.02, {x: 0.0, y: 1, z: 0.29, seg: 18, m: 'matte'}); g.tube([[0, 1.01, 0.29], [0, 1.08, 0.3], [0, 1.13, 0.28]], 0.008, {seg: 6, tubeSeg: 7, m: 'chrome'}); g.within({y: 1.15, z: 0.27, rx: 0.5}, () => { g.box(0.075, 0.05, 0.06, {mid: true, r: 0.01, m: 'plastic'}); g.quad(0.056, 0.03, {z: -0.0302, ry: PI, c: '#5a0d08', m: 'gloss', glow: 0.8}); });
-    // Till screen on an arm, idle picture; the live one is laid over it.
-    const s = TILL.screen; g.box(0.18, 0.012, 0.16, {x: s.x, y: 1, z: 0.05, r: 0.004, m: 'matte'}); g.cyl(0.014, 0.014, 0.26, {x: s.x, y: 1.01, z: 0.06, seg: 12, r: 0, m: 'iron'});
-    g.within({x: s.x, y: s.y, z: s.z, ry: PI - s.turn}, () => g.within({rx: -s.tilt}, () => { g.box(s.w + 0.024, s.h + 0.024, 0.022, {mid: true, z: -0.0125, r: 0.005, m: 'plastic'}); g.quad(s.w, s.h, {z: -0.0008, uv: DECAL.till, glow: 1.1}); }));
+    // The register: cash drawer housing, terminal on top of it, receipt printer beside the screen. The live picture is laid over the idle one.
+    const s = TILL.screen, body = {m: 'plastic', c: '#2b2d30', rough: 0.5};
+    g.box(0.64, 0.1, 0.4, {x: s.x, y: 1.004, z: 0.115, r: 0.006, ...body}); for (const q of [-1, 1]) for (const z of [-0.05, 0.28]) g.cyl(0.014, 0.014, 0.006, {x: s.x + q * 0.28, y: 1, z, seg: 8, r: 0, m: 'rubber'}); g.box(0.62, 0.006, 0.38, {x: s.x, y: 1.103, z: 0.115, ...body, c: '#1f2123'});
+    g.within({x: s.x, y: 1.108, z: 0.13, ry: -s.turn}, () => { g.box(0.3, 0.05, 0.25, {r: 0.012, ...body}); g.within({y: 0.03, z: 0.055, rx: -0.32}, () => g.box(0.13, 0.2, 0.06, {r: 0.012, ...body})); });
+    g.within({x: s.x, y: s.y, z: s.z, ry: PI - s.turn}, () => g.within({rx: -s.tilt}, () => { g.box(s.w + 0.034, s.h + 0.034, 0.034, {mid: true, z: -0.0185, r: 0.008, ...body}); g.box(s.w * 0.72, s.h * 0.7, 0.03, {mid: true, z: -0.05, r: 0.01, ...body}); for (let i = 0; i < 6; i++) g.box(s.w * 0.5, 0.004, 0.002, {mid: true, y: -0.05 + i * 0.02, z: -0.0655, r: 0, m: 'rubber'}); g.box(s.w + 0.006, s.h + 0.006, 0.002, {mid: true, z: -0.0012, r: 0, m: 'gloss'}); g.quad(s.w, s.h, {z: 0, uv: DECAL.till, glow: 1.1}); }));
+    g.box(0.13, 0.085, 0.17, {x: s.x - 0.235, y: 1.108, z: 0.2, r: 0.01, ...body}); g.box(0.085, 0.004, 0.012, {x: s.x - 0.235, y: 1.192, z: 0.16, r: 0, m: 'rubber'}); g.within({x: s.x - 0.235, y: 1.19, z: 0.16, rx: -0.25}, () => g.box(0.076, 0.07, 0.0006, {r: 0, m: 'paper'}));
+    // Customer display on a pole, facing the queue.
+    const pole = TILL.pole; g.cyl(0.05, 0.05, 0.012, {x: pole.x, y: 1.104, z: pole.z - 0.02, seg: 16, ...body}); g.cyl(0.012, 0.012, pole.y - 1.13, {x: pole.x, y: 1.112, z: pole.z - 0.02, seg: 10, r: 0, m: 'chrome', c: '#8d9093'}); g.within({x: pole.x, y: pole.y, z: pole.z, rx: -0.12}, () => { g.box(pole.w + 0.05, 0.085, 0.055, {mid: true, r: 0.01, ...body}); g.quad(pole.w + 0.012, pole.h + 0.016, {z: 0.0285, m: 'gloss', c: '#07120f'}); });
+    // Coiled lead from the register to the scanner.
+    g.tube(Array.from({length: 61}, (_, i) => { const k = i / 60, a = k * PI * 18, w = 0.011 * Math.sin(PI * k) ** 0.4; return [-0.14 + k * 0.1, 1.018 + Math.sin(a) * w + 0.012 * (1 - k), 0.27 + Math.cos(a) * w + k * 0.02]; }), 0.0028, {seg: 120, tubeSeg: 4, m: 'rubber'});
     // Card reader: a wide counter terminal with twelve large keys.
     const r = TILL.reader; g.within(partFrame(r), () => {
       g.within({z: -0.017}, () => g.slab(r.w, r.d, 0.034, {y: -r.d / 2, rad: 0.018, seg: 4, r: 0.005, m: 'plastic'})); g.box(r.w - 0.03, 0.1, 0.002, {y: 0.09, r: 0.0006, m: 'gloss'}); g.quad(r.w - 0.044, 0.084, {y: 0.14, z: 0.0024, uv: DECAL.reader, glow: 0.9});
       for (const k of KEYS) g.box(r.key, r.key, 0.009, {mid: true, x: k.x, y: k.y, z: 0.0035, r: 0.0025, m: 'plastic', c: '#8b8a86', tex: {front: DECAL[k.part]}}); g.box(0.09, 0.006, 0.004, {mid: true, y: -r.d / 2 + 0.006, z: -0.004, r: 0, m: 'gloss'});
     });
-    g.box(0.15, Math.sin(r.tilt) * r.d * 0.7, 0.03, {x: r.x, y: 1, z: r.z + 0.1, m: 'plastic'}); g.tube([[r.x - 0.05, 1.1, r.z + 0.13], [r.x - 0.12, 1.008, 0.0], [s.x + 0.06, 1.006, 0.08]], 0.0035, {seg: 14, tubeSeg: 5, m: 'rubber'});
+    g.box(0.15, Math.sin(r.tilt) * r.d * 0.7, 0.03, {x: r.x, y: 1, z: r.z + 0.1, m: 'plastic'}); g.tube([[r.x - 0.05, 1.1, r.z + 0.13], [r.x - 0.12, 1.008, 0.02], [s.x + 0.31, 1.03, 0.12]], 0.0035, {seg: 14, tubeSeg: 5, m: 'rubber'});
     // Chip drawer: eleven felt-lined trays with a sample of each chip standing in it.
     const d = TILL.drawer; g.within(partFrame(d), () => {
       g.box(d.w, d.d, 0.03, {mid: true, z: -0.022, r: 0.004, m: 'steel'}); const rim = 0.012; for (const q of [-1, 1]) { g.box(d.w, rim, 0.036, {mid: true, y: q * (d.d - rim) / 2, z: -0.004, r: 0.002, m: 'steel'}); g.box(rim, d.d, 0.036, {mid: true, x: q * (d.w - rim) / 2, z: -0.004, r: 0.002, m: 'steel'}); } g.box(d.w - 0.02, 0.008, 0.03, {mid: true, z: -0.006, r: 0.001, m: 'steel'});
@@ -101,7 +112,7 @@ const MODELS = {
       }
     });
     // Folded paper bags ready to fill.
-    for (let i = 0; i < 7; i++) g.box(0.2, 0.004, 0.13, {x: -0.72 + (i % 3) * 0.004, y: 1 + i * 0.0042, z: -0.27 + (i % 2) * 0.004, r: 0, m: 'card', c: '#a88a60'});
+    for (let i = 0; i < 7; i++) g.box(0.2, 0.004, 0.13, {x: 0.73 + (i % 3) * 0.004, y: 1 + i * 0.0042, z: -0.27 + (i % 2) * 0.004, r: 0, m: 'card', c: '#a88a60'});
   },
   shelf_wall: (g, t) => shelf(g, t), shelf_double: (g, t) => shelf(g, t), shelf_tall: (g, t) => shelf(g, t, {crown: 0.12}), pod_stand: (g, t) => shelf(g, t, {board: {m: 'walnut'}}),
   rack_small: rack, rack_large: rack,

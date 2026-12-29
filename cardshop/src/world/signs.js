@@ -6,6 +6,7 @@ const G = (x, y, w, h) => [x / W, 1 - (y + h) / H, (x + w) / W, 1 - y / H];
 export const SIGN = {
   name: G(0, 0, 1536, 240), pad: G(0, 250, 760, 130), crew: G(770, 250, 380, 90), deck: G(1160, 250, 560, 90), exit: G(770, 350, 380, 80), let: G(0, 390, 380, 280),
   ad0: G(1540, 0, 250, 380), ad1: G(1796, 0, 250, 380), hours: G(400, 440, 200, 280), idle: G(620, 440, 500, 310), papers: G(1140, 390, 650, 450), grade: G(0, 680, 380, 150), wet: G(400, 730, 200, 100),
+  b: G(1800, 390, 240, 240), letB: G(1800, 640, 240, 200),
   open: G(0, 840, 460, 170), closed: G(470, 840, 460, 170), ...Object.fromEntries([0, 1, 2, 3, 4].map((i) => [`bay${i}`, G(1140 + i * 130, 850, 120, 120)])),
 };
 export function paintSigns(cv, state, cards) {
@@ -20,6 +21,8 @@ export function paintSigns(cv, state, cards) {
   at('deck', (w, h) => { fill('#101113', w, h); text('Harbor deck, units 1 to 5', w / 2, h * 0.54, w * 0.88, h * 0.5, '#f2f1ec'); });
   at('exit', (w, h) => { fill('#101113', w, h); text('Shuttle bay', w / 2, h * 0.54, w * 0.86, h * 0.56, '#e8a33d'); });
   at('let', (w, h) => { fill('#e9e6de', w, h); g.fillStyle = '#1b1c1e'; g.fillRect(0, 0, w, h * 0.34); text('Unit to let', w / 2, h * 0.18, w * 0.86, h * 0.2, '#f4f2ec'); text('36 square metres, power and air included', w / 2, h * 0.5, w * 0.84, h * 0.1, '#1b1c1e', {lines: 2}); text('Ask at the harbor office or order this module from your station console.', w / 2, h * 0.77, w * 0.84, h * 0.075, '#55575b', {lines: 3, weight: 400}); });
+  at('b', (w, h) => { fill('#0b0c0d', w, h); for (const b of [26, 10, 0]) { g.shadowColor = '#ffb765'; g.shadowBlur = b; fitText(g, 'B', w / 2, h * 0.54, w * 0.8, h * 0.78, {color: '#fff3df'}); } });
+  at('letB', (w, h) => { fill('#e9e6de', w, h); g.fillStyle = '#1b1c1e'; g.fillRect(0, 0, w, h * 0.36); text('Building B', w / 2, h * 0.19, w * 0.84, h * 0.2, '#f4f2ec'); text('To let', w / 2, h * 0.54, w * 0.8, h * 0.2, '#7d2a22'); text('Own entrance, door through to unit 3', w / 2, h * 0.8, w * 0.86, h * 0.1, '#1b1c1e', {lines: 2}); });
   at('hours', (w, h) => { fill('#16171a', w, h); text('Opening hours', w / 2, h * 0.14, w * 0.84, 24, '#f4f2ec'); ['Every day', '09:00 to 21:00', 'Singles, sealed', 'and table play'].forEach((t, i) => text(t, w / 2, h * (0.36 + i * 0.13), w * 0.84, 19, i === 1 ? '#e8a33d' : '#c9c6bd', {weight: 400})); });
   at('idle', (w, h) => { fill('#0c0e10', w, h); g.fillStyle = '#e8a33d'; g.fillRect(28, 28, 5, 40); text('Station console', 48, 49, w * 0.6, 30, '#f4f4f2', {align: 'left'}); ['Order stock', 'Rooms and finishes', 'Bills and books', 'Crew'].forEach((t, i) => { g.fillStyle = '#171a1d'; g.fillRect(28 + (i % 2) * 228, 96 + (i >> 1) * 92, 216, 80); text(t, 46 + (i % 2) * 228, 136 + (i >> 1) * 92, 180, 20, '#d9d8d3', {align: 'left', weight: 400}); }); text('Lean in to use', 28, h - 22, w * 0.6, 15, '#7d8186', {align: 'left', weight: 400}); });
   at('papers', (w, h) => {

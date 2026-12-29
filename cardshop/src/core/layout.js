@@ -5,6 +5,13 @@ import {FURN} from '../data/furniture.js';
 
 export const CELL = 6, WALL = 0.16, WALL_H = 3.2, DOOR_W = 2.2, GATE_W = 1.8;
 export const GRID = {minX: -2, maxX: 2, minZ: 0, maxZ: 3};              // 20 possible modules
+// Building B is the unit to the left: columns below zero, walled off from the shop. It has its own entrance from the
+// concourse and one door through the shop's left wall, near the back. Modules that belong to it carry `b: true`.
+export const LOT = {x: -CELL, start: [[-1, 0], [-1, 1]], link: {cz: 1, from: 0.7, to: 2.2}};
+LOT.door = {x: -CELL / 2, z: -(LOT.link.cz + 1) * CELL + (LOT.link.from + LOT.link.to) / 2, w: LOT.link.to - LOT.link.from};
+export const hasLot = (state) => state.modules.some((m) => m.b);
+// Shops from before building B may have grown to the left already. They keep that room, and B is not on offer.
+export const lotTaken = (state) => state.modules.some((m) => m.cx < 0 && !m.b);
 export const CONCOURSE = {x0: -18, x1: 18, z0: 0, z1: 9};
 export const PAD = {x: 4.6, z: 2.6, w: 3.2, d: 2.4};                    // delivery pad on the concourse
 export const SPAWN = {x: 0, z: 3.2, yaw: 0};                            // yaw 0 looks toward -z (into the shop)
@@ -28,19 +35,20 @@ export function zoneAt(state, x, z) {
   return moduleAt(state, cx, cz)?.kind || null;                         // 'shop' | 'storage' | null
 }
 
-// Unowned cells that touch an owned one.
+// Unowned cells that touch an owned one of the same building.
 export function dockable(state) {
-  const out = [];
+  const out = [], old = lotTaken(state);
   for (let cz = GRID.minZ; cz <= GRID.maxZ; cz++) for (let cx = GRID.minX; cx <= GRID.maxX; cx++) {
     if (moduleAt(state, cx, cz)) continue;
-    if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => moduleAt(state, cx + a, cz + b))) out.push({cx, cz});
+    const b = cx < 0 && !old, next = ([i, j]) => { const m = moduleAt(state, cx + i, cz + j); return m && !!m.b === b; };
+    if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(next)) out.push(b ? {cx, cz, b} : {cx, cz});
   }
   return out;
 }
 
 // Wall runs: {x1, z1, x2, z2, kind, gap, nx, nz, a, b}
-//   kind 'front' (concourse side), 'outer' (hull), 'divider' (shop to storage).
-//   gap  null or {from, to} distance range along the run that is open (entrance or stock-room gate).
+//   kind 'front' (concourse side), 'outer' (hull), 'divider' (shop to storage, or between the two buildings: `party`).
+//   gap  null or {from, to} distance range along the run that is open (entrance, stock-room gate or connecting door).
 //   nx,nz points from the wall into module `a`.
 export function walls(state) {
   const out = [];
@@ -56,8 +64,9 @@ export function walls(state) {
       const other = moduleAt(state, m.cx + s.n[0], m.cz - s.n[1]);
       const base = {x1: s.run[0], z1: s.run[1], x2: s.run[2], z2: s.run[3], nx: s.in[0], nz: s.in[1], a: moduleKey(m.cx, m.cz), b: other ? moduleKey(other.cx, other.cz) : null};
       if (m.cz === 0 && s.n[1] === 1) {
-        out.push({...base, kind: 'front', gap: m.cx === 0 ? {from: (CELL - DOOR_W) / 2, to: (CELL + DOOR_W) / 2} : null});
+        out.push({...base, kind: 'front', gap: m.cx === 0 || (m.b && m.cx * CELL === LOT.x) ? {from: (CELL - DOOR_W) / 2, to: (CELL + DOOR_W) / 2} : null});
       } else if (!other) out.push({...base, kind: 'outer', gap: null});
+      else if (!!other.b !== !!m.b) { if (m.b) out.push({...base, kind: 'divider', party: true, gap: m.cz === LOT.link.cz ? {from: LOT.link.from, to: LOT.link.to} : null}); }
       else if (other.kind !== m.kind && base.a < base.b) out.push({...base, kind: 'divider', gap: {from: (CELL - GATE_W) / 2, to: (CELL + GATE_W) / 2}});
     }
   }
@@ -132,12 +141,13 @@ export function canPlace(state, type, x, z, rot, ignoreUid = null) {
   return {ok: true};
 }
 
-// Areas that must stay free: in front of the entrance and both sides of stock-room gates.
+// Areas that must stay free: in front of the entrance first, then the other entrance and both sides of every inner door.
 export function clearZones(state) {
   const out = [{x0: -DOOR_W / 2, x1: DOOR_W / 2, z0: -1.3, z1: 0}];
+  if (hasLot(state)) out.push({x0: LOT.x - DOOR_W / 2, x1: LOT.x + DOOR_W / 2, z0: -1.3, z1: 0});
   for (const w of walls(state)) {
-    if (w.kind !== 'divider') continue;
-    const mx = (w.x1 + w.x2) / 2, mz = (w.z1 + w.z2) / 2, r = GATE_W / 2;
+    if (w.kind !== 'divider' || !w.gap) continue;
+    const k = (w.gap.from + w.gap.to) / 2 / CELL, mx = w.x1 + (w.x2 - w.x1) * k, mz = w.z1 + (w.z2 - w.z1) * k, r = (w.gap.to - w.gap.from) / 2;
     out.push(w.nx ? {x0: mx - 0.9, x1: mx + 0.9, z0: mz - r, z1: mz + r} : {x0: mx - r, x1: mx + r, z0: mz - 0.9, z1: mz + 0.9});
   }
   return out;

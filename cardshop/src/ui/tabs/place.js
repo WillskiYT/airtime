@@ -20,7 +20,7 @@ export function shopTab(env) {
     const x0 = Math.min(...xs, -2), x1 = Math.max(...xs, 2), z0 = Math.min(...zs, 0), z1 = Math.max(...zs, 2);
     for (let cz = z1; cz >= z0; cz--) for (let cx = x0; cx <= x1; cx++) {
       const m = L.moduleAt(state, cx, cz), free = spots.some((s) => s.cx === cx && s.cz === cz), c = {cx, cz}, key = `${cx}:${cz}`, on = same(at, c) ? 'on' : '';
-      if (m) cells.push(h('button', {key, type: 'button', class: `${m.kind} ${on}`, onclick: () => { at = c; env.redraw(); }, 'aria-label': `${KIND[m.kind]}, column ${cx - x0 + 1}, row ${z1 - cz + 1}`}, cx === 0 && cz === 0 ? h('b', null, 'Front') : h('b', null, m.kind === 'shop' ? 'Shop' : 'Stock')));
+      if (m) cells.push(h('button', {key, type: 'button', class: `${m.kind} ${on}`, onclick: () => { at = c; env.redraw(); }, 'aria-label': `${KIND[m.kind]}, column ${cx - x0 + 1}, row ${z1 - cz + 1}`}, cx === 0 && cz === 0 ? h('b', null, 'Front') : h('b', null, `${m.b ? 'B ' : ''}${m.kind === 'shop' ? 'Shop' : 'Stock'}`)));
       else if (free) cells.push(h('button', {key, type: 'button', class: `free ${on}`, onclick: () => { at = c; env.redraw(); }, 'aria-label': `Free dock, column ${cx - x0 + 1}, row ${z1 - cz + 1}`}, ic('plus', 1)));
       else cells.push(h('span.far', {key}));
     }
@@ -35,6 +35,12 @@ export function shopTab(env) {
       !ready ? h('span.pill', {style: {'justify-self': 'start'}}, ic('lock', 0.95), `Rank ${q.level}`) : !free ? h('p.sm.mut', null, 'Pick a dashed spot on the plan.')
         : [seg([['shop', 'Shop floor'], ['storage', 'Stock room']], kind, (v) => { kind = v; env.redraw(); }, 'Use as'), btn(`Dock it for ${fmtShort(q.cost)}`, () => { if (env.run(sim.buyModule(at.cx, at.cz, kind), {text: 'Module docked'})) { at = null; env.redraw(); } }, {cls: 'go small', disabled: state.money < q.cost, snd: 'none'})]);
   }
+  function lot() {
+    const q = sim.lotQuote(), ready = state.level >= q.level;
+    if (q.owned || q.taken) return null;
+    return h('div.box.stack.tight', {key: 'lot'}, h('b', null, 'Building B, next door on the left'), h('p.sm', null, `${fmtShort(q.cost)} once and ${fmt(q.rent)} rent a day. Twelve by six metres of stock room, with its own entrance and a door at the back of your left wall.`),
+      ready ? btn(`Rent it for ${fmtShort(q.cost)}`, () => env.run(sim.leaseLot(), {text: 'Building B is yours'}), {cls: 'go small', disabled: state.money < q.cost, snd: 'none'}) : h('span.pill', {style: {'justify-self': 'start'}}, ic('lock', 0.95), `Rank ${q.level}`));
+  }
   function styleTile(s) {
     const own = state.stylesOwned.includes(s.id), on = state.style[s.slot] === s.id, locked = state.level < s.level;
     return h('div.tile', {key: s.id, class: `${on ? 'on' : ''} ${locked && !own ? 'dim' : ''}`}, swatch(s), h('span', null, h('b', null, s.name), h('small', null, s.appeal ? `+${s.appeal} appeal` : 'No appeal bonus')),
@@ -46,7 +52,7 @@ export function shopTab(env) {
       const {q, grid} = plan();
       return h('div.pad.stack', {style: {height: '100%'}},
         h('div.stats', null, h('div.stat', null, h('small', null, 'Appeal'), h('b', null, String(Math.round(state.appeal))), h('small', null, 'People pay a little more in a nicer shop')), h('div.stat', null, h('small', null, 'Clean'), h('b', null, `${Math.round((state.cleanliness ?? 1) * 100)}%`), h('small', null, 'Moondust puts people off')), h('div.stat', null, h('small', null, 'Modules'), h('b', null, String(state.modules.length)), h('small', null, `${state.modules.filter((m) => m.kind === 'shop').length} open to customers`))),
-        h('h3', null, 'Station plan'), h('div.cols', null, h('div.stack.tight', null, grid, h('span.sm.mut', null, 'The concourse is along the bottom edge.')), module(q)),
+        h('h3', null, 'Station plan'), h('div.cols', null, h('div.stack.tight', null, grid, h('span.sm.mut', null, 'The concourse is along the bottom edge.')), h('div.stack.tight', null, module(q), lot())),
         h('div.row.wrap', null, h('h3.grow', null, 'Finishes'), seg(STYLE_SLOTS.map((s) => [s, SLOT_NAMES[s]]), slot, (v) => { slot = v; env.redraw(); }, 'Surface')),
         h('div.tiles', {style: {'--t': '11rem'}}, STYLES.filter((s) => s.slot === slot).map(styleTile)));
     },

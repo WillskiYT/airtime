@@ -182,8 +182,11 @@ export function installStock(S) {
   };
 
   // Modules ----------------------------------------------------------------------------------------
-  const moduleCost = () => Math.round(38000 * 1.24 ** (state.modules.length - 2) / 1000) * 1000;
-  const moduleLevel = () => Math.max(2, Math.ceil((state.modules.length - 1) * 1.5));
+  // The two that come with building B do not make the next one dearer.
+  const docked = () => state.modules.length - (L.hasLot(state) ? L.LOT.start.length : 0);
+  const moduleCost = () => Math.round(38000 * 1.24 ** (docked() - 2) / 1000) * 1000;
+  const moduleLevel = () => Math.max(2, Math.ceil((docked() - 1) * 1.5));
+  const LEASE = {cost: 100000, level: 3};                                // building B: two modules and two doors in one go
   // Walls move when modules dock, so every existing piece must still be legal afterwards.
   const moduleFault = (next) => {
     const was = state.modules;
@@ -231,16 +234,30 @@ export function installStock(S) {
     moduleQuote: () => ({cost: moduleCost(), level: moduleLevel(), rent: S.moduleRent(), spots: L.dockable(state)}),
     buyModule(cx, cz, kind = 'shop') {
       if (!['shop', 'storage'].includes(kind)) return no('Pick shop or storage');
-      if (!L.dockable(state).some((c) => c.cx === cx && c.cz === cz)) return no('Nothing can dock there');
+      if (!L.dockable(state).some((c) => c.cx === cx && c.cz === cz)) return no(cx < 0 && !L.hasLot(state) ? 'That side is building B. Rent it first' : 'Nothing can dock there');
       if (state.level < moduleLevel()) return no(`Your next module unlocks at rank ${moduleLevel()}`);
       const cost = moduleCost();
       if (state.money < cost) return no(`A module costs ${fmt(cost)}`);
-      const why = changeModules([...state.modules, {cx, cz, kind}]);
+      const why = changeModules([...state.modules, {cx, cz, kind, ...(cx < 0 && L.hasLot(state) ? {b: true} : {})}]);
       if (why) return no(why);
       S.spend(cost, 'module');
       S.stat('modules');
       bus.emit('module', {cx, cz, kind});
       return yes({cost});
+    },
+    lotQuote: () => ({...LEASE, rent: S.moduleRent() * L.LOT.start.length, owned: L.hasLot(state), taken: L.lotTaken(state)}),
+    // Building B starts as a stock room, like any back room. Each half can be turned into shop floor later.
+    leaseLot() {
+      if (L.hasLot(state)) return no('Building B is already yours');
+      if (L.lotTaken(state)) return no('Your shop already fills that side');
+      if (state.level < LEASE.level) return no(`Building B unlocks at rank ${LEASE.level}`);
+      if (state.money < LEASE.cost) return no(`Building B costs ${fmt(LEASE.cost)}`);
+      const why = changeModules([...state.modules, ...L.LOT.start.map(([cx, cz]) => ({cx, cz, kind: 'storage', b: true}))]);
+      if (why) return no(/^Move/.test(why) ? `${why}. The new door goes there` : why);
+      S.spend(LEASE.cost, 'module');
+      S.stat('modules', L.LOT.start.length); S.stat('lot');
+      bus.emit('module', {cx: L.LOT.start[0][0], cz: 0, kind: 'storage'});
+      return yes({cost: LEASE.cost});
     },
     setModuleKind(cx, cz, kind) {
       const m = L.moduleAt(state, cx, cz);

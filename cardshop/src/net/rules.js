@@ -16,7 +16,7 @@ export const COMMANDS = {
   ripFrom: c('rip', 'ask'), ripCarton: c('rip', 'ask'), loadBot: c('rip', 'now'), collectBot: c('rip', 'ask'),
   setPrice: c('prices', 'now'), setCardPrice: c('prices', 'now'), setPriceRule: c('prices', 'tell'), tableFee: c('prices', 'now'),
   place: c('layout', 'tell'), move: c('layout', 'tell'), pack: c('layout', 'tell'), setModuleKind: c('layout', 'tell'), setStyle: c('layout', 'tell'),
-  setOpen: c('money', 'tell'), order: c('money', 'tell'), buyLicense: c('money', 'tell'), buyModule: c('money', 'tell'), buyStyle: c('money', 'tell'), sell: c('money', 'tell'),
+  setOpen: c('money', 'tell'), order: c('money', 'tell'), buyLicense: c('money', 'tell'), buyModule: c('money', 'tell'), leaseLot: c('money', 'tell'), buyStyle: c('money', 'tell'), sell: c('money', 'tell'),
   payBills: c('money', 'tell'), takeLoan: c('money', 'tell'), repayLoan: c('money', 'tell'), gradeSend: c('money', 'ask'), respond: c('money', 'ask'),
   hire: c('money', 'tell'), fire: c('money', 'tell'), assign: c('money', 'tell'), train: c('money', 'tell'), boost: c('money', 'tell'), setCardRefill: c('money', 'tell'),
   setEvent: c('money', 'tell'), enterTournament: c('money', 'tell'), acceptContract: c('money', 'tell'), fillContract: c('money', 'tell'),
@@ -32,7 +32,7 @@ export const SWITCHES = [
 export const DEFAULTS = {rip: true, money: false, prices: false, layout: false};
 const WORDS = {rip: 'rip packs', money: 'spend the shop\'s money', prices: 'change prices', layout: 'move furniture', host: 'do that'};
 
-export const PLAYERS = 4, PROTOCOL = 2, NAME_MAX = 18;
+export const PLAYERS = 4, PROTOCOL = 3, NAME_MAX = 18;
 export const pick = (o, keys) => Object.fromEntries(keys.map((k) => [k, o[k]]));
 
 // Why this friend may not run this command, or null when they may.
