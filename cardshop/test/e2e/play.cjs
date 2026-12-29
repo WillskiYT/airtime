@@ -159,7 +159,7 @@ const server = http.createServer((q, r) => {                        // assets lo
     ok('works the counter', await st(() => harbor.player.me.mode === 'counter'));
     const before = await st(() => harbor.state.totals.sales), rung = () => st(() => { const c = harbor.sim.runtime.counters[harbor.player.counter]; return c.items.filter((it) => it.scanned).length; });
     await nap(1200); await shot('goods-stand'); search: for (let y = 240; y <= 460; y += 20) for (let x = 440; x <= 840; x += 40) { await p.mouse.move(x, y); await nap(40); await p.mouse.click(x, y); await nap(40); if (await rung()) break search; } ok('a click on something on the counter scans it', await rung() === 1);
-    for (let i = 0; i < 24; i++) { await p.keyboard.press('Space'); await nap(120); if (await st(() => Object.values(harbor.sim.runtime.counters)[0].phase !== 'scan')) break; }
+    for (let i = 0; i < 24; i++) { if (await st(() => Object.values(harbor.sim.runtime.counters)[0].phase !== 'scan')) break; await p.keyboard.press('Space'); await nap(120); }
     await nap(900); await shot('payment'); const drawn = () => st(() => harbor.player.register.view().taken);
     const spot = await st(() => { const f = harbor.state.furniture.find((x) => x.uid === harbor.player.counter), a = f.rot * Math.PI / 2, v = harbor.world.camera.position.clone().set(f.x + Math.sin(a) * 0.46, 1.16, f.z + Math.cos(a) * 0.46).project(harbor.world.camera); return [(v.x + 1) * 640, (1 - v.y) * 360]; });
     ok('the payment waits in their hand', !(await drawn())); await p.mouse.click(...spot); await nap(700); ok('a click on the hand takes it', await drawn()); await shot('taken');
