@@ -23,7 +23,13 @@ test('chips can be taken back, exact payment needs none, a new customer clears t
   const {r, c, calls} = make({customerId: 7, phase: 'pay', method: 'chips', items: [], total: 500, tendered: 500, changeDue: 0});
   r.press('chip:100'); r.press('tray'); assert.equal(r.view().givenTotal, 0);
   r.press('chip:100'); c.customerId = 8; r.sync(); assert.equal(r.view().givenTotal, 0);
-  r.next(); assert.deepEqual(calls.at(-1), ['give', 0]);
+  r.next(); assert.equal(calls.length, 0, 'the first step takes the chips'); r.next(); assert.deepEqual(calls.at(-1), ['give', 0]);
+});
+test('the card or the chips are taken from the hand first', () => {
+  const {r, c, calls} = make({customerId: 7, phase: 'pay', method: 'chips', items: [], total: 500, tendered: 500, changeDue: 0});
+  assert.equal(r.view().taken, false); r.press('key:4'); assert.equal(r.view().taken, false, 'the reader does nothing for chips');
+  r.press('hand'); assert.equal(r.view().taken, true); assert.equal(calls.length, 0, 'taking is not paying'); r.press('hand'); assert.deepEqual(calls.at(-1), ['give', 0]);
+  Object.assign(c, {customerId: 8, method: 'tap'}); r.sync(); assert.equal(r.view().taken, false); r.press('key:5'); assert.deepEqual([r.view().taken, r.view().entry], [true, 5], 'typing takes the card too');
 });
 test('one chosen chip can be taken back from the middle of the pile', () => {
   const {r} = make({customerId: 7, phase: 'pay', method: 'chips', items: [], total: 1, tendered: 1, changeDue: 700});

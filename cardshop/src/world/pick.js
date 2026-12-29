@@ -20,7 +20,7 @@ function box(o, d, x0, x1, y0, y1, z0, z1) {
   return a;
 }
 
-export function createPicker({state, sim, contents, crowd, station, hand, dish = () => []}) {
+export function createPicker({state, sim, contents, crowd, station, hand, till: live = () => ({dish: [], lift: 0, open: 0})}) {
   const o = new THREE.Vector3(), d = new THREE.Vector3(), lo = new THREE.Vector3(), ld = new THREE.Vector3(), so = new THREE.Vector3(), sd = new THREE.Vector3();
   let walls = null, best = null, back = null;
   const take = (t, kind, uid, slot) => { if (t >= 0 && (!best || t < best.distance)) best = {kind, uid, slot, point: null, distance: t}; };
@@ -31,7 +31,7 @@ export function createPicker({state, sim, contents, crowd, station, hand, dish =
     const [w, h, dep] = t.size, flat = t.flat, m = 0.015;
     if (flat && hand()?.type === 'vac') return;                           // rugs can be vacuumed like any floor
     const till = f.type === 'counter' ? contents.tills.get(f.uid) : null;
-    const enter = box(lo, ld, -w / 2 - m, w / 2 + m, 0, h + (f.type === 'counter' ? 0.5 : m), -dep / 2 - m, dep / 2 + (f.type === 'counter' ? 0.25 : m));
+    const enter = box(lo, ld, -w / 2 - m, w / 2 + m, 0, h + (f.type === 'counter' ? 0.5 : m), -dep / 2 - (f.type === 'counter' ? 0.32 : m), dep / 2 + (f.type === 'counter' ? 0.25 : m));
     if (enter < 0 || enter > max) return;
     let hit = -1, kind = null, slot = null;
     const offer = (q, k, i) => { if (q >= 0 && (hit < 0 || q < hit)) { hit = q; kind = k; slot = i; } };
@@ -49,9 +49,10 @@ export function createPicker({state, sim, contents, crowd, station, hand, dish =
     });
     t.rackSlots.forEach((q, i) => offer(box(lo, ld, q.x - 0.3, q.x + 0.3, q.y - 0.05, q.y + CARTON[1] + 0.04, -0.29, 0.31), 'rackSlot', i));
     if (f.type === 'counter' && sim?.runtime?.counters?.[f.uid]?.operator === (sim.me?.() || 'player')) {
-      let near = Infinity, part = null; const got = (q, name) => { if (q >= 0 && q < near) { near = q; part = name; } }, D = TILL.dish, B = TILL.hand;
-      for (const [m, list] of SLOPES) { so.copy(lo).applyMatrix4(m); sd.copy(ld).transformDirection(m); if (sd.z > -EPS) continue; const q = (0.006 - so.z) / sd.z, x = so.x + sd.x * q, y = so.y + sd.y * q; for (const [name, a, b, w2, h2] of list) if (Math.abs(x - a) <= w2 && Math.abs(y - b) <= h2) got(q, name); }
-      const onDish = box(lo, ld, D.x - D.w / 2, D.x + D.w / 2, 0.99, 1.03, D.z - D.d / 2, D.z + D.d / 2); let chip = null; for (const c of dish()) { const q = (c.y + 0.004 - lo.y) / ld.y; if (q > 0 && Math.abs(lo.x + ld.x * q - c.x) < c.r && Math.abs(lo.z + ld.z * q - c.z) < c.r && (!chip || c.y > chip.y)) chip = c; } got(onDish, chip ? `tray:${chip.v}` : 'tray'); got(box(lo, ld, B.x - B.r, B.x + B.r, B.y - 0.14, B.y + 0.12, B.z - 0.1, B.z + 0.12), 'hand');
+      let near = Infinity, part = null; const got = (q, name) => { if (q >= 0 && q < near) { near = q; part = name; } }, D = TILL.dish, B = TILL.hand, now = live(), pay = sim.runtime.counters[f.uid].phase === 'pay';
+      for (const [i, [m, list]] of SLOPES.entries()) { if ((i ? now.open : now.lift) < 0.9) continue; so.copy(lo).applyMatrix4(m); sd.copy(ld).transformDirection(m); if (sd.z > -EPS) continue; const q = (0.006 - so.z) / sd.z, x = so.x + sd.x * q, y = so.y + sd.y * q; for (const [name, a, b, w2, h2] of list) if (Math.abs(x - a) <= w2 && Math.abs(y - b) <= h2) got(q, name); }
+      if (pay && now.open > 0.9) { const onDish = box(lo, ld, D.x - D.w / 2, D.x + D.w / 2, 0.99, 1.03, D.z - D.d / 2, D.z + D.d / 2); let chip = null; for (const c of now.dish) { const q = (c.y + 0.004 - lo.y) / ld.y; if (q > 0 && Math.abs(lo.x + ld.x * q - c.x) < c.r && Math.abs(lo.z + ld.z * q - c.z) < c.r && (!chip || c.y > chip.y)) chip = c; } got(onDish, chip ? `tray:${chip.v}` : 'tray'); }
+      if (pay) got(box(lo, ld, B.x - B.r, B.x + B.r, B.y - 0.14, B.y + 0.12, B.z - 0.1, B.z + 0.12), 'hand');
       if (part) { take(near, 'counterPart', f.uid, null); if (best?.kind === 'counterPart' && best.uid === f.uid && best.distance === near) best.part = part; }
     }
     if (till) till.rows.forEach((r, i) => { if (!r.it.scanned && r.k < 0.2) offer(box(lo, ld, r.at.x - r.a.w / 2 - 0.02, r.at.x + r.a.w / 2 + 0.02, r.at.y - 0.02, r.at.y + r.a.h + 0.03, r.at.z - r.a.d / 2 - 0.02, r.at.z + r.a.d / 2 + 0.02), 'checkoutItem', i); });
@@ -90,7 +91,7 @@ export function createPicker({state, sim, contents, crowd, station, hand, dish =
       }
       const s = station.signAt;
       take(box(o, d, s.x - s.w / 2 - 0.04, s.x + s.w / 2 + 0.04, s.y - s.h / 2 - 0.05, s.y + s.h / 2 + 0.05, -s.z - 0.05, s.z + 0.05), 'openSign', null, null);
-      if (!L.hasLot(state) && !L.lotTaken(state)) take(box(o, d, L.LOT.x - L.DOOR_W / 2, L.LOT.x + L.DOOR_W / 2, 0, 2.45, -0.1, 0.1), 'lease', null, null);
+      if (!L.hasLot(state) && !L.lotTaken(state)) take(box(o, d, L.LOT.front.x - 0.62, L.LOT.x1 - 0.2, 0, 2.45, -0.1, 0.1), 'lease', null, null);
       for (const q of L.FIXTURES) { const s = Math.cos(q.heading) > 0 ? 1 : -1; if (d.z * s < 0) { best = best || null; const t = box(o, d, q.x - q.w / 2, q.x + q.w / 2, q.y - q.h / 2, q.y + q.h / 2, Math.min(q.z, q.z - s * 0.12), Math.max(q.z, q.z - s * 0.12)); if (t >= 0 && (!best || t < best.distance)) best = {kind: 'fixture', id: q.id, uid: null, slot: null, point: null, distance: t}; } }
       for (const b of (walls ||= L.wallBoxes(state))) take(box(o, d, b.x0, b.x1, 0, L.WALL_H, b.z0, b.z1), 'wall', null, null);
       if (d.y < -EPS) {

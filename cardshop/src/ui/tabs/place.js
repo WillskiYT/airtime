@@ -38,7 +38,7 @@ export function shopTab(env) {
   function lot() {
     const q = sim.lotQuote(), ready = state.level >= q.level;
     if (q.owned || q.taken) return null;
-    return h('div.box.stack.tight', {key: 'lot'}, h('b', null, 'Building B, next door on the left'), h('p.sm', null, `${fmtShort(q.cost)} once and ${fmt(q.rent)} rent a day. Twelve by six metres of stock room, with its own entrance and a door at the back of your left wall.`),
+    return h('div.box.stack.tight', {key: 'lot'}, h('b', null, 'Building B, next door on the right'), h('p.sm', null, `${fmtShort(q.cost)} once and ${fmt(q.rent)} rent a day. A stock room twelve metres long and four wide, with its own entrance and a door at the back of your right wall.`),
       ready ? btn(`Rent it for ${fmtShort(q.cost)}`, () => env.run(sim.leaseLot(), {text: 'Building B is yours'}), {cls: 'go small', disabled: state.money < q.cost, snd: 'none'}) : h('span.pill', {style: {'justify-self': 'start'}}, ic('lock', 0.95), `Rank ${q.level}`));
   }
   function styleTile(s) {

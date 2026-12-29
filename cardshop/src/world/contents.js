@@ -10,7 +10,7 @@ import {surface} from './material.js';
 import {Pool, Stream} from './pool.js';
 import {canvas, texture, productCell, cellOf, KIT, fitText} from './art.js';
 import {productGeometry, cartonGeometry, TINT} from './products.js';
-import {buildModel, jellyGeometry, priceTagAt} from './furniture.js';
+import {buildModel, jellyGeometry, priceTagAt, TILL} from './furniture.js';
 import {casts} from './light.js';
 import {cartonPile} from './hand.js';
 
@@ -281,18 +281,20 @@ export function createContents({scene, state, sim, cards, decalTex, productTex, 
       if (!items?.length || c.phase === 'empty') { const old = tills.get(rec.f.uid); if (old) { old.rows.forEach((r) => freeAll(r.hs)); tills.delete(rec.f.uid); } continue; }
       let till = tills.get(rec.f.uid);
       if (!till) {
-        const a = arrange(items, 0.12, 0.86, 0.015, 0.36), b = arrange(items, -0.56, -0.17, 0.1, 0.37);
-        till = {items, n: items.length, rows: items.map((it, i) => ({it, a: a[i], b: b[i], k: it.scanned ? 1 : 0, y: 0.5 + i * 0.12, hs: null, at: new THREE.Vector3()}))};
+        const G = TILL.goods, a = arrange(items, G.x0, G.x1, G.z0, G.z1), lo = Math.min(...a.map((q) => q.x - q.w / 2)), hi = Math.max(...a.map((q) => q.x + q.w / 2)), back = Math.max(...a.map((q) => q.z + q.d / 2));
+        for (const q of a) { q.x += (G.x0 + G.x1 - lo - hi) / 2; q.z += (G.z1 - back) / 2; }
+        till = {items, n: items.length, rows: items.map((it, i) => ({it, a: a[i], k: it.scanned ? 1 : 0, y: 0.5 + i * 0.12, hs: null, at: new THREE.Vector3()}))};
         tills.set(rec.f.uid, till);
       }
       for (const r of till.rows) {
         const goal = r.it.scanned ? 1 : 0;
         if (r.hs && r.k === goal && r.y === 0) continue;
         r.k += Math.sign(goal - r.k) * Math.min(Math.abs(goal - r.k), dt * 3.4); r.y = Math.max(0, r.y - dt * 2.6);
-        const e = r.k * r.k * (3 - 2 * r.k), x = r.a.x + (r.b.x - r.a.x) * e, z = r.a.z + (r.b.z - r.a.z) * e - Math.sin(e * PI) * 0.1, y = 1.006 + r.a.y + (r.b.y - r.a.y) * e + Math.sin(e * PI) * 0.1 + Math.min(0.12, r.y * 0.3), p = r.it.type === 'product' ? PRODUCT[r.it.id] : null;
+        // A scanned item hops into the open bag.
+        const e = r.k * r.k * (3 - 2 * r.k), x = r.a.x + (TILL.bag.x - r.a.x) * e, z = r.a.z + (TILL.bag.z - r.a.z) * e, y = 1.002 + r.a.y * (1 - e) + 0.03 * e + Math.sin(e * PI) * 0.07 + Math.min(0.12, r.y * 0.3), p = r.it.type === 'product' ? PRODUCT[r.it.id] : null;
         r.at.set(x, y, z);
         // Goods face the cashier: standing ones look toward -z, flat ones lie with their top edge away from the till.
-        const s = r.y > 0.3 ? 0.001 : 1, pose = r.a.flat ? {x, y: y + (p ? r.a.h / 2 : 0.002), z: z - r.a.d / 2, ry: PI, rx: -PI / 2, s} : {x, y, z, ry: PI, s};
+        const s = r.y > 0.3 || r.k === 1 ? 0.001 : 1 - Math.max(0, e - 0.45) * 1.2, pose = r.a.flat ? {x, y: y + (p ? r.a.h / 2 : 0.002), z: z - r.a.d / 2, ry: PI, rx: -PI / 2, s} : {x, y, z, ry: PI, s};
         const m = M().copy(rec.m).multiply(compose(pose, one));
         if (p) m.multiply(scaleOf(p));
         if (!r.hs) r.hs = p ? [stockPool(p.cat).add(m, {cell: productCell(p.id), color: colourOf(p)})] : addCard(r.it.ref || r.it, m);

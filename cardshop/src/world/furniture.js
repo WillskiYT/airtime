@@ -56,63 +56,68 @@ function chair(g, s) {
 }
 const frameLegs = (g, w, d, h) => { for (const sx of [-1, 1]) { for (const sz of [-1, 1]) g.box(0.04, h, 0.04, {x: sx * (w / 2 - 0.02), z: sz * (d / 2 - 0.02), ...STEEL}); g.box(0.04, 0.04, d - 0.08, {x: sx * (w / 2 - 0.02), y: h - 0.04, ...STEEL}); } for (const sz of [-1, 1]) g.box(w - 0.08, 0.04, 0.04, {z: sz * (d / 2 - 0.02), y: h - 0.04, ...STEEL}); feet(g, w - 0.04, d - 0.04, {h: 0.012}); };
 
-// Counter-top parts, shared with picking and the live screens. Counter space: staff stand at -z, so +x is their left.
+// Counter parts, shared with picking and the live till. Counter space: staff stand at -z, so +x is their left.
+// The card reader waits on the shelf under the top (`dock`) and comes up for a card. The drawer slides out for chips.
 export const TILL = {
-  reader: {x: 0, y: 1.012, z: -0.225, tilt: 0.62, w: 0.216, d: 0.4, key: 0.056, step: 0.0635},
-  drawer: {x: -0.46, y: 1.012, z: -0.24, tilt: 0.2, w: 0.6, d: 0.27},
-  dish: {x: 0.31, z: -0.2, w: 0.27, d: 0.2}, screen: {x: -0.46, y: 1.345, z: 0.05, w: 0.4, h: 0.26, turn: 0.3, tilt: 0.2}, hand: {x: 0, y: 1.16, z: 0.46, r: 0.17},
-  pole: {x: -0.74, y: 1.45, z: 0.31, w: 0.2, h: 0.034},
+  reader: {x: -0.02, y: 1.17, z: -0.52, tilt: 0.98, w: 0.17, d: 0.33, key: 0.044, step: 0.05}, dock: {x: -0.06, y: 0.752, z: -0.215, tilt: 0.16, d: 0.33},
+  drawer: {x: -0.53, y: 1.046, z: -0.452, tilt: 0, w: 0.56, d: 0.27, out: 0.28}, box: {x: -0.53, w: 0.62, h: 0.1, z0: -0.3, z1: 0.16},
+  dish: {x: -0.05, z: -0.24, w: 0.28, d: 0.2}, screen: {x: -0.53, y: 1.37, z: -0.02, w: 0.45, h: 0.328, turn: 0.26, tilt: 0.26}, hand: {x: 0, y: 1.16, z: 0.46, r: 0.17},
+  pole: {x: -0.26, y: 1.36, z: 0.12, w: 0.16, h: 0.07}, goods: {x0: -0.2, x1: 0.38, z0: -0.18, z1: 0.24}, bag: {x: 0.62, z: 0.04, turn: -0.42},
 };
 // Keys in reader space: x to the cashier's right, y up the sloped face.
-export const KEYS = [['1', '2', '3'], ['4', '5', '6'], ['7', '8', '9'], ['back', '0', 'ok']].flatMap((row, r) => row.map((k, c) => ({part: `key:${k}`, x: (c - 1) * TILL.reader.step, y: 0.052 - r * TILL.reader.step})));
+export const KEYS = [['1', '2', '3'], ['4', '5', '6'], ['7', '8', '9'], ['back', '0', 'ok']].flatMap((row, r) => row.map((k, c) => ({part: `key:${k}`, x: (c - 1) * TILL.reader.step, y: 0.034 - r * TILL.reader.step})));
 export const TRAYS = CHIPS.map((v, i) => { const big = v >= 500, n = big ? 5 : 6, k = big ? i : i - 5, w = TILL.drawer.w - 0.03; return {part: `chip:${v}`, value: v, x: ((k + 0.5) / n - 0.5) * w, y: big ? 0.063 : -0.063, w: w / n - 0.007, h: 0.118, big}; });
 // Turns a counter part's own frame (x right, y up the slope, z out of it) into counter space.
 export const partFrame = (p) => ({x: p.x, y: p.y + Math.sin(p.tilt) * p.d / 2, z: p.z, ry: PI, rx: -(H - p.tilt)});
 
 // Packing tape over the seam of a storage carton, folded a little way down the front.
 const tape = (g, x, y, d, drop) => { const o = {m: 'gloss', c: '#8f6d45', rough: 0.3}; g.quad(0.05, d, {x, y: y + 0.0008, rx: -H, ...o}); g.quad(0.05, drop, {x, y: y - drop / 2, z: d / 2 + 0.0008, ...o}); };
+// The two till parts that move, each in its own frame (see partFrame). till.js draws them.
+const SHELL = {m: 'plastic', c: '#2b2e32', rough: 0.55};
+export function readerModel(g) {
+  const r = TILL.reader;
+  g.within({z: -0.016}, () => g.slab(r.w, r.d, 0.032, {y: -r.d / 2, rad: 0.022, seg: 5, r: 0.005, ...SHELL, c: '#1c1e21'})); g.box(r.w - 0.018, 0.088, 0.002, {mid: true, y: 0.106, r: 0.0006, m: 'gloss'}); g.quad(r.w - 0.03, 0.068, {y: 0.106, z: 0.0024, uv: DECAL.reader, glow: 0.9});
+  for (const k of KEYS) g.box(r.key, r.key, 0.008, {mid: true, x: k.x, y: k.y, z: 0.0032, r: 0.0025, m: 'plastic', c: '#8b8a86', tex: {front: DECAL[k.part]}}); g.box(0.07, 0.006, 0.006, {mid: true, y: -r.d / 2 + 0.004, z: -0.012, r: 0, m: 'rubber'});
+}
+export function drawerModel(g) {
+  const d = TILL.drawer, rim = 0.01, wall = {mid: true, r: 0.002, m: 'steel'};
+  g.box(d.w, d.d, 0.012, {...wall, z: -0.03}); for (const q of [-1, 1]) g.box(rim, d.d, 0.044, {...wall, x: q * (d.w - rim) / 2, z: -0.01}); g.box(d.w, rim, 0.044, {...wall, y: (d.d - rim) / 2, z: -0.01}); g.box(d.w - 0.02, 0.007, 0.032, {...wall, z: -0.01});
+  g.box(TILL.box.w - 0.02, 0.018, 0.088, {mid: true, y: -d.d / 2 - 0.006, z: 0, r: 0.004, ...SHELL}); g.cyl(0.011, 0.011, 0.004, {y: -d.d / 2 - 0.015, z: 0, seg: 16, r: 0.001, m: 'chrome'});
+  for (const t of TRAYS) {
+    g.quad(t.w, t.h, {x: t.x, y: t.y, z: -0.0235, m: 'felt', c: '#3a3e44'}); if (t.x + t.w / 2 < d.w / 2 - 0.03) g.box(0.005, t.h, 0.03, {...wall, r: 0, x: t.x + t.w / 2 + 0.0035, y: t.y, z: -0.01});
+    const c = CHIP_LOOK[t.value][0]; for (let i = 0; i < 6; i++) { const jx = ((t.value * 7 + i * 5) % 5 - 2) * 0.0012, z = -0.0215 + i * 0.0042, y = t.y - 0.006 + ((i * 3) % 4 - 1.5) * 0.001; if (t.big) g.box(0.092, 0.076, 0.0038, {mid: true, x: t.x + jx, y, z, r: 0.0008, m: 'plastic', c, rough: 0.62, ...(i === 5 && {tex: {front: DECAL[t.part]}})}); else { g.cyl(0.037, 0.037, 0.0038, {x: t.x + jx, y, z: z - 0.0019, rx: H, seg: 20, r: 0.0008, m: t.value < 25 ? 'brass' : 'plastic', c, rough: 0.35}); if (i === 5) g.disc(0.036, 0.036, {x: t.x + jx, y, z: z + 0.0021, uv: DECAL[t.part], seg: 20, rough: 0.62, c: '#c4c4c4'}); } }
+  }
+}
+// Paper carrier lying open on its side: the mouth looks toward -x and sags a little.
+function carrier(g) {
+  const kraft = {m: 'card', c: '#9c7d57', r: 0}, L = 0.36, W = 0.27, T = 0.003, tall = 0.17, shut = 0.13, a = Math.atan2(tall - shut, L);
+  g.box(L, T, W, {...kraft}); g.box(T, shut, W, {x: L / 2, ...kraft}); g.within({y: (tall + shut) / 2, rz: -a}, () => g.box(L / Math.cos(a), T, W, {mid: true, ...kraft}));
+  for (const s of [-1, 1]) { g.within({z: s * W / 2, rx: s * 0.05}, () => { g.box(L, shut, T, {...kraft, c: '#8f714d'}); g.within({x: -L / 4}, () => g.box(L / 2, shut + (tall - shut) * 0.62, T, {...kraft, c: '#8f714d'})); }); }
+  g.tube([[-0.13, 0.17, -0.055], [-0.05, 0.176, -0.075], [0.05, 0.17, -0.05], [0.075, 0.168, 0.0], [0.05, 0.17, 0.05], [-0.05, 0.176, 0.075], [-0.13, 0.17, 0.055]], 0.0028, {seg: 28, tubeSeg: 5, m: 'card', c: '#6d5333'});
+}
 const MODELS = {
   counter(g) {
-    // Black shop counter with a bright metal edge round the top, a rail below it and light under the lip.
-    const edge = {m: 'plastic', c: '#c9ccce', rough: 0.42}, panel = {m: 'steel', c: '#232528', rough: 0.6};
-    g.box(1.66, 0.09, 0.62, {m: 'steel'}); g.box(1.76, 0.865, 0.74, {y: 0.09, r: 0.002, ...panel});
-    for (const x of [-0.5867, 0, 0.5867]) { g.box(0.574, 0.6, 0.014, {x, y: 0.105, z: 0.374, r: 0.002, skip: ['back'], ...panel, c: '#2a2c30'}); g.box(0.574, 0.2, 0.014, {x, y: 0.745, z: 0.374, r: 0.002, skip: ['back'], ...panel, c: '#1b1d1f'}); }
-    for (const s of [-1, 1]) for (const [y, h, c] of [[0.105, 0.6, '#2a2c30'], [0.745, 0.2, '#1b1d1f']]) g.box(0.014, h, 0.7, {x: s * 0.884, y, r: 0.002, ...panel, c});
-    for (const s of [-1, 1]) { for (const z of [-1, 1]) g.box(0.02, 0.862, 0.02, {x: s * 0.885, y: 0.09, z: z * 0.375, ...edge}); g.box(0.016, 0.018, 0.74, {x: s * 0.888, y: 0.716, ...edge}); } g.box(1.78, 0.018, 0.016, {y: 0.716, z: 0.378, ...edge});
-    g.box(1.8, 0.045, 0.8, {y: 0.955, r: 0.004, m: 'gloss', c: '#17181a', rough: 0.34}); for (const s of [-1, 1]) { g.box(1.806, 0.02, 0.01, {y: 0.968, z: s * 0.4, r: 0.002, ...edge}); g.box(0.01, 0.02, 0.8, {x: s * 0.9, y: 0.968, r: 0.002, ...edge}); } g.box(1.72, 0.006, 0.012, {y: 0.944, z: 0.386, r: 0, c: LED, glow: 3});
-    // Staff side: shelf with bags and a cupboard.
-    g.box(1.62, 0.7, 0.01, {y: 0.16, z: -0.356, r: 0, m: 'matte', c: '#121314'}); g.box(0.78, 0.66, 0.02, {x: 0.42, y: 0.18, z: -0.36, m: 'steel'}); g.box(0.78, 0.02, 0.03, {x: -0.42, y: 0.52, z: -0.362, m: 'oak'}); g.box(0.02, 0.2, 0.02, {x: 0.1, y: 0.42, z: -0.38, m: 'chrome'});
-    // Rubber mat for goods, scan window, change dish.
-    g.box(0.78, 0.005, 0.36, {x: 0.48, y: 1, z: 0.19, r: 0.002, m: 'rubber', c: '#1c1d1f'}); g.box(0.23, 0.006, 0.2, {x: 0.0, y: 1, z: 0.1, r: 0.002, m: 'chrome'}); g.box(0.19, 0.0075, 0.15, {x: 0.0, y: 1, z: 0.1, r: 0.001, m: 'gloss', c: '#0b0c0e'}); for (const [a, b, c] of [[0.17, 0.0025, 0], [0.0025, 0.11, 0], [0.12, 0.0025, 0.03], [0.12, 0.0025, -0.03]]) flat(g, a, b, {x: 0, y: 1.0082, z: 0.1 + c, c: '#ff3b26', glow: 2.2});
-    const q = TILL.dish; g.box(q.w, 0.008, q.d, {x: q.x, y: 1, z: q.z, r: 0.003, m: 'hide', c: '#3a2a22'}); for (const s of [-1, 1]) { g.box(q.w, 0.014, 0.008, {x: q.x, y: 1, z: q.z + s * q.d / 2, r: 0.002, m: 'hide'}); g.box(0.008, 0.014, q.d + 0.008, {x: q.x + s * q.w / 2, y: 1, z: q.z, r: 0.002, m: 'hide'}); }
-    // Stand-up scanner on a weighted foot.
-    g.cyl(0.042, 0.05, 0.02, {x: 0.0, y: 1, z: 0.29, seg: 18, m: 'matte'}); g.tube([[0, 1.01, 0.29], [0, 1.08, 0.3], [0, 1.13, 0.28]], 0.008, {seg: 6, tubeSeg: 7, m: 'chrome'}); g.within({y: 1.15, z: 0.27, rx: 0.5}, () => { g.box(0.075, 0.05, 0.06, {mid: true, r: 0.01, m: 'plastic'}); g.quad(0.056, 0.03, {z: -0.0302, ry: PI, c: '#5a0d08', m: 'gloss', glow: 0.8}); });
-    // The register: cash drawer housing, terminal on top of it, receipt printer beside the screen. The live picture is laid over the idle one.
-    const s = TILL.screen, body = {m: 'plastic', c: '#2b2d30', rough: 0.5};
-    g.box(0.64, 0.1, 0.4, {x: s.x, y: 1.004, z: 0.115, r: 0.006, ...body}); for (const q of [-1, 1]) for (const z of [-0.05, 0.28]) g.cyl(0.014, 0.014, 0.006, {x: s.x + q * 0.28, y: 1, z, seg: 8, r: 0, m: 'rubber'}); g.box(0.62, 0.006, 0.38, {x: s.x, y: 1.103, z: 0.115, ...body, c: '#1f2123'});
-    g.within({x: s.x, y: 1.108, z: 0.13, ry: -s.turn}, () => { g.box(0.3, 0.05, 0.25, {r: 0.012, ...body}); g.within({y: 0.03, z: 0.055, rx: -0.32}, () => g.box(0.13, 0.2, 0.06, {r: 0.012, ...body})); });
-    g.within({x: s.x, y: s.y, z: s.z, ry: PI - s.turn}, () => g.within({rx: -s.tilt}, () => { g.box(s.w + 0.034, s.h + 0.034, 0.034, {mid: true, z: -0.0185, r: 0.008, ...body}); g.box(s.w * 0.72, s.h * 0.7, 0.03, {mid: true, z: -0.05, r: 0.01, ...body}); for (let i = 0; i < 6; i++) g.box(s.w * 0.5, 0.004, 0.002, {mid: true, y: -0.05 + i * 0.02, z: -0.0655, r: 0, m: 'rubber'}); g.box(s.w + 0.006, s.h + 0.006, 0.002, {mid: true, z: -0.0012, r: 0, m: 'gloss'}); g.quad(s.w, s.h, {z: 0, uv: DECAL.till, glow: 1.1}); }));
-    g.box(0.13, 0.085, 0.17, {x: s.x - 0.235, y: 1.108, z: 0.2, r: 0.01, ...body}); g.box(0.085, 0.004, 0.012, {x: s.x - 0.235, y: 1.192, z: 0.16, r: 0, m: 'rubber'}); g.within({x: s.x - 0.235, y: 1.19, z: 0.16, rx: -0.25}, () => g.box(0.076, 0.07, 0.0006, {r: 0, m: 'paper'}));
-    // Customer display on a pole, facing the queue.
-    const pole = TILL.pole; g.cyl(0.05, 0.05, 0.012, {x: pole.x, y: 1.104, z: pole.z - 0.02, seg: 16, ...body}); g.cyl(0.012, 0.012, pole.y - 1.13, {x: pole.x, y: 1.112, z: pole.z - 0.02, seg: 10, r: 0, m: 'chrome', c: '#8d9093'}); g.within({x: pole.x, y: pole.y, z: pole.z, rx: -0.12}, () => { g.box(pole.w + 0.05, 0.085, 0.055, {mid: true, r: 0.01, ...body}); g.quad(pole.w + 0.012, pole.h + 0.016, {z: 0.0285, m: 'gloss', c: '#07120f'}); });
-    // Coiled lead from the register to the scanner.
-    g.tube(Array.from({length: 61}, (_, i) => { const k = i / 60, a = k * PI * 18, w = 0.011 * Math.sin(PI * k) ** 0.4; return [-0.14 + k * 0.1, 1.018 + Math.sin(a) * w + 0.012 * (1 - k), 0.27 + Math.cos(a) * w + k * 0.02]; }), 0.0028, {seg: 120, tubeSeg: 4, m: 'rubber'});
-    // Card reader: a wide counter terminal with twelve large keys.
-    const r = TILL.reader; g.within(partFrame(r), () => {
-      g.within({z: -0.017}, () => g.slab(r.w, r.d, 0.034, {y: -r.d / 2, rad: 0.018, seg: 4, r: 0.005, m: 'plastic'})); g.box(r.w - 0.03, 0.1, 0.002, {y: 0.09, r: 0.0006, m: 'gloss'}); g.quad(r.w - 0.044, 0.084, {y: 0.14, z: 0.0024, uv: DECAL.reader, glow: 0.9});
-      for (const k of KEYS) g.box(r.key, r.key, 0.009, {mid: true, x: k.x, y: k.y, z: 0.0035, r: 0.0025, m: 'plastic', c: '#8b8a86', tex: {front: DECAL[k.part]}}); g.box(0.09, 0.006, 0.004, {mid: true, y: -r.d / 2 + 0.006, z: -0.004, r: 0, m: 'gloss'});
-    });
-    g.box(0.15, Math.sin(r.tilt) * r.d * 0.7, 0.03, {x: r.x, y: 1, z: r.z + 0.1, m: 'plastic'}); g.tube([[r.x - 0.05, 1.1, r.z + 0.13], [r.x - 0.12, 1.008, 0.02], [s.x + 0.31, 1.03, 0.12]], 0.0035, {seg: 14, tubeSeg: 5, m: 'rubber'});
-    // Chip drawer: eleven felt-lined trays with a sample of each chip standing in it.
-    const d = TILL.drawer; g.within(partFrame(d), () => {
-      g.box(d.w, d.d, 0.03, {mid: true, z: -0.022, r: 0.004, m: 'steel'}); const rim = 0.012; for (const q of [-1, 1]) { g.box(d.w, rim, 0.036, {mid: true, y: q * (d.d - rim) / 2, z: -0.004, r: 0.002, m: 'steel'}); g.box(rim, d.d, 0.036, {mid: true, x: q * (d.w - rim) / 2, z: -0.004, r: 0.002, m: 'steel'}); } g.box(d.w - 0.02, 0.008, 0.03, {mid: true, z: -0.006, r: 0.001, m: 'steel'});
-      for (const t of TRAYS) {
-        g.quad(t.w, t.h, {x: t.x, y: t.y, z: -0.0065, m: 'felt', c: '#2c2f34'}); if (t.x + t.w / 2 < d.w / 2 - 0.03) g.box(0.005, t.h, 0.026, {mid: true, x: t.x + t.w / 2 + 0.0035, y: t.y, z: -0.006, r: 0, m: 'steel'});
-        const c = CHIP_LOOK[t.value][0]; for (let i = 0; i < 4; i++) { const jx = ((t.value * 7 + i * 5) % 5 - 2) * 0.0012, z = -0.0045 + i * 0.0042, y = t.y - 0.006 + ((i * 3) % 4 - 1.5) * 0.001; if (t.big) g.box(0.092, 0.076, 0.0038, {mid: true, x: t.x + jx, y, z, r: 0.0008, m: 'plastic', c, rough: 0.62, ...(i === 3 && {tex: {front: DECAL[t.part]}})}); else { g.cyl(0.037, 0.037, 0.0038, {x: t.x + jx, y, z: z - 0.0019, rx: H, seg: 20, r: 0.0008, m: t.value < 25 ? 'brass' : 'plastic', c, rough: 0.35}); if (i === 3) g.disc(0.036, 0.036, {x: t.x + jx, y, z: z + 0.0021, uv: DECAL[t.part], seg: 20, rough: 0.62, c: '#c4c4c4'}); } }
-      }
-    });
-    // Folded paper bags ready to fill.
-    for (let i = 0; i < 7; i++) g.box(0.2, 0.004, 0.13, {x: 0.73 + (i % 3) * 0.004, y: 1 + i * 0.0042, z: -0.27 + (i % 2) * 0.004, r: 0, m: 'card', c: '#a88a60'});
+    // Dark shop counter with a bright edge round every panel. The staff side is an open shelf with lit ends.
+    const edge = {m: 'plastic', c: '#c9ccce', rough: 0.42}, panel = {m: 'steel', c: '#2a2c30', rough: 0.6}, Y = 0.71;
+    g.box(1.66, 0.09, 0.62, {m: 'steel'}); g.box(1.76, Y - 0.09, 0.74, {y: 0.09, r: 0.002, ...panel}); g.box(1.76, 0.014, 0.75, {y: Y, r: 0.001, m: 'plastic', c: '#8a9198', rough: 0.6});
+    g.box(1.74, 0.24, 0.012, {y: Y + 0.01, z: 0.36, r: 0, m: 'plastic', c: '#6f767d'}); for (const x of [-0.5867, 0, 0.5867]) { g.box(0.574, 0.6, 0.014, {x, y: 0.105, z: 0.374, r: 0.002, skip: ['back'], ...panel}); g.box(0.574, 0.2, 0.014, {x, y: 0.745, z: 0.374, r: 0.002, skip: ['back'], ...panel, c: '#1b1d1f'}); }
+    for (const s of [-1, 1]) {
+      g.box(0.014, 0.6, 0.7, {x: s * 0.884, y: 0.105, r: 0.002, ...panel}); g.box(0.014, 0.23, 0.72, {x: s * 0.884, y: 0.724, r: 0.002, ...panel, c: '#1b1d1f'}); g.quad(0.68, 0.19, {x: s * 0.874, y: 0.838, ry: -s * H, c: '#eef4f2', glow: 1.35});
+      for (const z of [-1, 1]) g.box(0.022, 0.862, 0.022, {x: s * 0.885, y: 0.09, z: z * 0.376, ...edge}); g.box(0.016, 0.018, 0.74, {x: s * 0.888, y: 0.716, ...edge});
+    }
+    for (const s of [-1, 1]) g.box(1.78, 0.018, 0.016, {y: 0.716, z: s * 0.38, ...edge});
+    g.box(1.8, 0.045, 0.8, {y: 0.955, r: 0.004, m: 'plastic', c: '#2c2e33', rough: 0.46}); for (const s of [-1, 1]) { g.box(1.808, 0.03, 0.012, {y: 0.967, z: s * 0.4, r: 0.002, ...edge}); g.box(0.012, 0.03, 0.8, {x: s * 0.9, y: 0.967, r: 0.002, ...edge}); } g.box(1.72, 0.006, 0.012, {y: 0.944, z: 0.386, r: 0, c: LED, glow: 3});
+    // On the shelf: the reader's charging cradle, spare bags and till rolls.
+    const k = TILL.dock; g.box(0.2, 0.012, 0.3, {x: k.x, y: Y + 0.014, z: k.z + 0.01, r: 0.004, m: 'rubber'}); g.tube([[k.x, Y + 0.02, k.z + 0.16], [k.x - 0.1, Y + 0.018, 0.12], [k.x - 0.3, Y + 0.018, 0.2], [k.x - 0.4, Y + 0.12, 0.34]], 0.0032, {seg: 16, tubeSeg: 5, m: 'rubber'});
+    for (let i = 0; i < 9; i++) g.box(0.27, 0.004, 0.2, {x: 0.56 + (i % 3) * 0.004, y: Y + 0.014 + i * 0.0042, z: -0.2 + (i % 2) * 0.005, r: 0, m: 'card', c: '#a88a60'}); for (const [x, z] of [[-0.62, -0.2], [-0.54, -0.2], [-0.58, -0.13]]) { g.cyl(0.034, 0.034, 0.07, {x, y: Y + 0.014, z, seg: 18, r: 0.001, m: 'paper'}); g.cyl(0.011, 0.011, 0.001, {x, y: Y + 0.0842, z, seg: 10, r: 0, m: 'rubber'}); }
+    const b = TILL.bag; g.within({x: b.x, y: 1.001, z: b.z, ry: b.turn}, () => carrier(g));
+    // The register: a drawer housing with the terminal on it. The live picture is laid over the idle one.
+    const s = TILL.screen, q = TILL.box, zm = (q.z0 + q.z1) / 2, dz = q.z1 - q.z0; g.box(q.w, q.h, dz, {x: q.x, y: 1.004, z: zm, r: 0.006, ...SHELL}); g.box(q.w - 0.02, 0.088, 0.012, {x: q.x, y: 1.01, z: q.z0 - 0.002, r: 0.003, ...SHELL}); g.cyl(0.011, 0.011, 0.004, {x: q.x, y: 1.05, z: q.z0 - 0.008, rx: -H, seg: 16, r: 0.001, m: 'chrome'});
+    g.within({x: s.x, y: 1.104, z: 0.0, ry: -s.turn}, () => { g.box(0.36, 0.034, 0.32, {r: 0.008, ...SHELL}); g.box(0.32, 0.03, 0.28, {y: 0.034, r: 0.01, ...SHELL, c: '#383b40'}); g.within({y: 0.06, z: 0.12, rx: -0.1}, () => g.box(0.2, 0.17, 0.07, {r: 0.014, ...SHELL})); });
+    g.within({x: s.x, y: s.y, z: s.z, ry: PI - s.turn}, () => g.within({rx: -s.tilt}, () => { g.box(s.w + 0.066, s.h + 0.066, 0.046, {mid: true, z: -0.0245, r: 0.01, ...SHELL}); g.box(s.w * 0.74, s.h * 0.74, 0.06, {mid: true, z: -0.07, r: 0.016, ...SHELL}); for (let i = 0; i < 7; i++) g.box(s.w * 0.5, 0.004, 0.002, {mid: true, y: -0.06 + i * 0.02, z: -0.1005, r: 0, m: 'rubber'}); g.box(s.w + 0.008, s.h + 0.008, 0.002, {mid: true, z: -0.0012, r: 0, m: 'gloss'}); g.quad(s.w, s.h, {z: 0, uv: DECAL.till, glow: 1.1}); g.box(0.03, 0.2, 0.07, {mid: true, x: s.w / 2 + 0.045, y: -0.02, z: -0.03, r: 0.006, ...SHELL}); }));
+    g.box(0.13, 0.085, 0.13, {x: q.x - 0.235, y: 1.104, z: 0.085, r: 0.01, ...SHELL}); g.box(0.085, 0.004, 0.012, {x: q.x - 0.235, y: 1.188, z: 0.07, r: 0, m: 'rubber'}); g.within({x: q.x - 0.235, y: 1.186, z: 0.07, rx: -0.25}, () => g.box(0.076, 0.07, 0.0006, {r: 0, m: 'paper'}));
+    // Customer display, facing the queue.
+    const e = TILL.pole; g.cyl(0.04, 0.04, 0.01, {x: e.x, y: 1.104, z: e.z - 0.02, seg: 16, ...SHELL}); g.box(0.034, e.y - 1.13, 0.02, {x: e.x, y: 1.11, z: e.z - 0.02, r: 0.003, ...SHELL}); g.within({x: e.x, y: e.y, z: e.z, rx: -0.2}, () => { g.box(e.w + 0.04, e.h + 0.04, 0.05, {mid: true, r: 0.01, ...SHELL}); g.quad(e.w + 0.012, e.h + 0.012, {z: 0.0256, m: 'gloss', c: '#07120f'}); });
   },
   shelf_wall: (g, t) => shelf(g, t), shelf_double: (g, t) => shelf(g, t), shelf_tall: (g, t) => shelf(g, t, {crown: 0.12}), pod_stand: (g, t) => shelf(g, t, {board: {m: 'walnut'}}),
   rack_small: rack, rack_large: rack,

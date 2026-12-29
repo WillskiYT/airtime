@@ -5,15 +5,18 @@ import {FURN} from '../data/furniture.js';
 
 export const CELL = 6, WALL = 0.16, WALL_H = 3.2, DOOR_W = 2.2, GATE_W = 1.8;
 export const GRID = {minX: -2, maxX: 2, minZ: 0, maxZ: 3};              // 20 possible modules
-// Building B is the unit to the left: columns below zero, walled off from the shop. It has its own entrance from the
-// concourse and one door through the shop's left wall, near the back. Modules that belong to it carry `b: true`.
-export const LOT = {x: -CELL, start: [[-1, 0], [-1, 1]], link: {cz: 1, from: 0.7, to: 2.2}};
-LOT.door = {x: -CELL / 2, z: -(LOT.link.cz + 1) * CELL + (LOT.link.from + LOT.link.to) / 2, w: LOT.link.to - LOT.link.from};
+// Building B is the unit to the right: columns above zero, walled off from the shop. It has its own entrance from the
+// concourse, at the shop's end, and one door through the wall between them, near the back. It is always one open room. Modules that belong to it carry `b: true`.
+// It is one column, narrower than the shop's modules: x0 to x1.
+export const LOT = {cx: 1, x0: CELL / 2, x1: CELL / 2 + 4, w: 4, start: [[1, 0], [1, 1]], link: {cz: 1, from: 0.75, to: 1.9}, front: {x: 4.1, w: 1.15}};
+LOT.door = {x: CELL / 2, z: -(LOT.link.cz + 1) * CELL + (LOT.link.from + LOT.link.to) / 2, w: LOT.link.to - LOT.link.from};
+// Where building B's street door sits along its front: at the shop's end.
+export const frontGap = () => ({from: LOT.front.x - LOT.front.w / 2 - LOT.x0, to: LOT.front.x + LOT.front.w / 2 - LOT.x0});
 export const hasLot = (state) => state.modules.some((m) => m.b);
-// Shops from before building B may have grown to the left already. They keep that room, and B is not on offer.
-export const lotTaken = (state) => state.modules.some((m) => m.cx < 0 && !m.b);
+// Shops from before building B may have grown to the right already. They keep that room, and B is not on offer.
+export const lotTaken = (state) => state.modules.some((m) => m.cx > 0 && !m.b);
 export const CONCOURSE = {x0: -18, x1: 18, z0: 0, z1: 9};
-export const PAD = {x: 4.6, z: 2.6, w: 3.2, d: 2.4};                    // delivery pad on the concourse
+export const PAD = {x: 7.4, z: 2.6, w: 3.2, d: 2.4};                    // delivery pad on the concourse
 export const SPAWN = {x: 0, z: 3.2, yaw: 0};                            // yaw 0 looks toward -z (into the shop)
 // Built-in stations that replace menus. They hang on walls nothing else can use, so they exist in every shop and every save.
 //   x, y, z = centre of the face you look at; heading = way it faces (0 = +z); w, h = size of that face
@@ -27,20 +30,22 @@ export const TURN = Math.PI / 2;
 
 export const moduleKey = (cx, cz) => `${cx},${cz}`;
 export const moduleAt = (state, cx, cz) => state.modules.find((m) => m.cx === cx && m.cz === cz) || null;
+// The floor a module covers.
+export const room = (m) => ({x0: m.b ? LOT.x0 : m.cx * CELL - CELL / 2, x1: m.b ? LOT.x1 : m.cx * CELL + CELL / 2, z0: -(m.cz + 1) * CELL, z1: -m.cz * CELL});
 export const cellOf = (x, z) => ({cx: Math.floor((x + CELL / 2) / CELL), cz: Math.floor(-z / CELL)});
 
 export function zoneAt(state, x, z) {
   if (z >= 0) return x >= CONCOURSE.x0 && x <= CONCOURSE.x1 && z <= CONCOURSE.z1 ? 'concourse' : null;
-  const {cx, cz} = cellOf(x, z);
-  return moduleAt(state, cx, cz)?.kind || null;                         // 'shop' | 'storage' | null
+  const {cx, cz} = cellOf(x, z), m = moduleAt(state, cx, cz);
+  return m && !(m.b && x > LOT.x1) ? m.kind : null;                         // 'shop' | 'storage' | null
 }
 
 // Unowned cells that touch an owned one of the same building.
 export function dockable(state) {
   const out = [], old = lotTaken(state);
   for (let cz = GRID.minZ; cz <= GRID.maxZ; cz++) for (let cx = GRID.minX; cx <= GRID.maxX; cx++) {
-    if (moduleAt(state, cx, cz)) continue;
-    const b = cx < 0 && !old, next = ([i, j]) => { const m = moduleAt(state, cx + i, cz + j); return m && !!m.b === b; };
+    if (moduleAt(state, cx, cz) || (!old && cx > LOT.cx)) continue;
+    const b = cx > 0 && !old, next = ([i, j]) => { const m = moduleAt(state, cx + i, cz + j); return m && !!m.b === b; };
     if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(next)) out.push(b ? {cx, cz, b} : {cx, cz});
   }
   return out;
@@ -48,12 +53,13 @@ export function dockable(state) {
 
 // Wall runs: {x1, z1, x2, z2, kind, gap, nx, nz, a, b}
 //   kind 'front' (concourse side), 'outer' (hull), 'divider' (shop to storage, or between the two buildings: `party`).
+//   len  length of the run. Building B's front and back are shorter than the rest.
 //   gap  null or {from, to} distance range along the run that is open (entrance, stock-room gate or connecting door).
 //   nx,nz points from the wall into module `a`.
 export function walls(state) {
   const out = [];
   for (const m of state.modules) {
-    const x0 = m.cx * CELL - CELL / 2, x1 = x0 + CELL, zf = -m.cz * CELL, zb = zf - CELL;
+    const {x0, x1, z0: zb, z1: zf} = room(m);
     const sides = [
       {n: [0, 1], run: [x0, zf, x1, zf], in: [0, -1]},
       {n: [0, -1], run: [x0, zb, x1, zb], in: [0, 1]},
@@ -62,12 +68,12 @@ export function walls(state) {
     ];
     for (const s of sides) {
       const other = moduleAt(state, m.cx + s.n[0], m.cz - s.n[1]);
-      const base = {x1: s.run[0], z1: s.run[1], x2: s.run[2], z2: s.run[3], nx: s.in[0], nz: s.in[1], a: moduleKey(m.cx, m.cz), b: other ? moduleKey(other.cx, other.cz) : null};
+      const base = {x1: s.run[0], z1: s.run[1], x2: s.run[2], z2: s.run[3], len: s.n[1] ? x1 - x0 : CELL, nx: s.in[0], nz: s.in[1], a: moduleKey(m.cx, m.cz), b: other ? moduleKey(other.cx, other.cz) : null};
       if (m.cz === 0 && s.n[1] === 1) {
-        out.push({...base, kind: 'front', gap: m.cx === 0 || (m.b && m.cx * CELL === LOT.x) ? {from: (CELL - DOOR_W) / 2, to: (CELL + DOOR_W) / 2} : null});
+        out.push({...base, kind: 'front', gap: m.cx === 0 ? {from: (CELL - DOOR_W) / 2, to: (CELL + DOOR_W) / 2} : m.b ? frontGap() : null});
       } else if (!other) out.push({...base, kind: 'outer', gap: null});
       else if (!!other.b !== !!m.b) { if (m.b) out.push({...base, kind: 'divider', party: true, gap: m.cz === LOT.link.cz ? {from: LOT.link.from, to: LOT.link.to} : null}); }
-      else if (other.kind !== m.kind && base.a < base.b) out.push({...base, kind: 'divider', gap: {from: (CELL - GATE_W) / 2, to: (CELL + GATE_W) / 2}});
+      else if (other.kind !== m.kind && !m.b && base.a < base.b) out.push({...base, kind: 'divider', gap: {from: (CELL - GATE_W) / 2, to: (CELL + GATE_W) / 2}});
     }
   }
   return out;
@@ -81,8 +87,8 @@ const segBox = (w, from, to) => {
 export function wallBoxes(state) {
   const out = [];
   for (const w of walls(state)) {
-    if (!w.gap) { out.push({...segBox(w, 0, CELL), wall: true}); continue; }
-    out.push({...segBox(w, 0, w.gap.from), wall: true}, {...segBox(w, w.gap.to, CELL), wall: true});
+    if (!w.gap) { out.push({...segBox(w, 0, w.len), wall: true}); continue; }
+    out.push({...segBox(w, 0, w.gap.from), wall: true}, {...segBox(w, w.gap.to, w.len), wall: true});
   }
   return out;
 }
@@ -144,10 +150,10 @@ export function canPlace(state, type, x, z, rot, ignoreUid = null) {
 // Areas that must stay free: in front of the entrance first, then the other entrance and both sides of every inner door.
 export function clearZones(state) {
   const out = [{x0: -DOOR_W / 2, x1: DOOR_W / 2, z0: -1.3, z1: 0}];
-  if (hasLot(state)) out.push({x0: LOT.x - DOOR_W / 2, x1: LOT.x + DOOR_W / 2, z0: -1.3, z1: 0});
+  if (hasLot(state)) out.push({x0: LOT.front.x - LOT.front.w / 2, x1: LOT.front.x + LOT.front.w / 2, z0: -1.3, z1: 0});
   for (const w of walls(state)) {
     if (w.kind !== 'divider' || !w.gap) continue;
-    const k = (w.gap.from + w.gap.to) / 2 / CELL, mx = w.x1 + (w.x2 - w.x1) * k, mz = w.z1 + (w.z2 - w.z1) * k, r = (w.gap.to - w.gap.from) / 2;
+    const k = (w.gap.from + w.gap.to) / 2 / w.len, mx = w.x1 + (w.x2 - w.x1) * k, mz = w.z1 + (w.z2 - w.z1) * k, r = (w.gap.to - w.gap.from) / 2;
     out.push(w.nx ? {x0: mx - 0.9, x1: mx + 0.9, z0: mz - r, z1: mz + r} : {x0: mx - r, x1: mx + r, z0: mz - 0.9, z1: mz + 0.9});
   }
   return out;
@@ -162,7 +168,7 @@ export function wallBehind(state, x, z, rot, t) {
       const off = fx ? (x - w.x1) * fx : (z - w.z1) * fz;
       if (Math.abs(off - WALL / 2 - t.size[2] / 2) > 0.06) continue;
       const along = fx ? z - w.z1 : x - w.x1, half = t.size[0] / 2;
-      if (along - half < 0.05 || along + half > CELL - 0.05) continue;
+      if (along - half < 0.05 || along + half > w.len - 0.05) continue;
       if (w.gap && along + half > w.gap.from && along - half < w.gap.to) continue;
       return w;
     }
@@ -179,8 +185,8 @@ export function snapToWall(state, type, x, z, maxDist = 1.6) {
       const nx = w.nx * s, nz = w.nz * s, side = nx ? (x - w.x1) * nx : (z - w.z1) * nz;
       if (side < -0.05 || side > bestD) continue;
       const along = nx ? z - w.z1 : x - w.x1;
-      if (along < 0 || along > CELL) continue;
-      const half = t.size[0] / 2 + 0.06, a = Math.min(CELL - half, Math.max(half, Math.round(along * 10) / 10)), off = WALL / 2 + t.size[2] / 2;
+      if (along < 0 || along > w.len) continue;
+      const half = t.size[0] / 2 + 0.06, a = Math.min(w.len - half, Math.max(half, Math.round(along * 10) / 10)), off = WALL / 2 + t.size[2] / 2;
       best = {x: nx ? w.x1 + nx * off : w.x1 + a, z: nx ? w.z1 + a : w.z1 + nz * off, rot: nx === 1 ? 1 : nx === -1 ? 3 : nz === 1 ? 0 : 2};
       bestD = side;
     }

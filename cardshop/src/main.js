@@ -108,6 +108,7 @@ function startGame(state, slot, renderer, joined = null) {
   const actions = {
     coop, save, rip, startDuel,
     leaveCounter: () => player.leaveCounter(),
+    taken: () => !!player.register.view()?.taken,
     leaveStation: () => player.leaveStation(),
     resume: () => player.resume(),
     practiceDuel: () => away(() => duel.practice({state, sim})),

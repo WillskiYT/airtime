@@ -54,7 +54,7 @@ export function setLevel(n) { if (n === LEVEL.now) return; LEVEL.now = n; for (c
 // Which kind of room every spot of the lattice hangs in, four corners to a texel, so the shaders ask once instead of four times.
 const lattice = new THREE.DataTexture(new Uint8Array(16 * 16 * 4), 16, 16); shared.uLattice = {value: lattice};
 export function setRooms(cellAt) {
-  const zone = (x, z) => (z > 0 ? 3 : cellAt(Math.floor((x + 3) / 6), Math.floor(-z / 6))), a = lattice.image.data;
+  const zone = (x, z) => (z > 0 ? 3 : cellAt(Math.floor((x + 3) / 6), Math.floor(-z / 6), x)), a = lattice.image.data;
   for (let j = 0; j < 16; j++) for (let i = 0; i < 16; i++) for (let k = 0; k < 4; k++) a[(j * 16 + i) * 4 + k] = zone((i - 8 + (k & 1)) * 3 + 1.5, (j - 10 + (k >> 1)) * 3 + 1.5);
   lattice.needsUpdate = true;
 }

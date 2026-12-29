@@ -96,14 +96,15 @@ const server = http.createServer((q, r) => {                        // assets lo
     if (part === 'all' || part === 'lot') {
     const at = () => st(() => ({x: harbor.player.me.x, z: harbor.player.me.z})), walk = async (ms) => { await p.keyboard.down('KeyW'); await nap(ms); await p.keyboard.up('KeyW'); await nap(200); };
     const mine = () => st(() => harbor.state.modules.filter((m) => m.b).length), prompt = () => p.locator('.hh-prompt').innerText().catch(() => '');
-    await look(-6, 2.4, -6, 1.3, 0); ok('the empty unit says what it is, and is locked at first', /Building B/i.test(await prompt()) && /rank/i.test(await prompt())); await shot('b-to-let');
+    await look(4.35, 2.4, 4.35, 1.3, 0); ok('the empty unit says what it is, and is locked at first', /Building B/i.test(await prompt()) && /rank/i.test(await prompt())); await shot('b-to-let');
     await p.mouse.click(640, 360); await nap(200); await walk(900); ok('its door stays shut', !(await mine()) && (await at()).z > 0, JSON.stringify(await at()));
-    await st(() => { harbor.state.level = 5; harbor.state.money = 5e5; }); await look(-6, 2.4, -6, 1.3, 0); await p.mouse.click(640, 360); await nap(300); ok('one click only asks', !(await mine()) && /again/i.test(await prompt()));
+    await st(() => { harbor.state.level = 5; harbor.state.money = 5e5; }); await look(4.35, 2.4, 4.35, 1.3, 0); await p.mouse.click(640, 360); await nap(300); ok('one click only asks', !(await mine()) && /again/i.test(await prompt()));
     await p.mouse.click(640, 360); await nap(500); ok('a second click rents it', await mine() === 2 && await st(() => harbor.state.money) === 4e5); await shot('b-rented');
-    await walk(2600); ok('walks in from the concourse', (await at()).z < -1.5, JSON.stringify(await at())); await look(-7.5, -2, -3.5, 1.3, -10.5); await shot('b-inside');
-    await look(-4.6, -4, -3, 1.4, -4); await walk(1500); ok('the wall between them is solid', (await at()).x < -3.2, JSON.stringify(await at()));
-    await look(-5, -10.55, -3, 1.4, -10.55); await walk(2400); ok('walks through the inner door into the shop', (await at()).x > -2.4, JSON.stringify(await at()));
-    await look(-0.5, -9.4, -3, 1.3, -10.55); await shot('b-inner-door'); await look(-1.6, -10.55, -3, 1.4, -10.55); await walk(1800); ok('and back again', (await at()).x < -3.6, JSON.stringify(await at()));
+    await walk(2600); ok('walks in from the concourse', (await at()).z < -1.5, JSON.stringify(await at())); await look(7.5, -2, 3.5, 1.3, -10.5); await shot('b-inside');
+    await look(4.6, -4, 3, 1.4, -4); await walk(1500); ok('the wall between them is solid', (await at()).x > 3.2, JSON.stringify(await at()));
+    await look(5, -10.675, 3, 1.4, -10.675); await walk(2400); ok('walks through the inner door into the shop', (await at()).x < 2.4, JSON.stringify(await at()));
+    await look(0.5, -9.4, 3, 1.3, -10.675); await shot('b-inner-door'); await look(1.6, -10.675, 3, 1.4, -10.675); await walk(1800); ok('and back again', (await at()).x > 3.6, JSON.stringify(await at()));
+    await look(4.35, 4.4, 5, 1.4, 0); await shot('b-front');
     }
     if (part === 'all' || part === 'shop') {
     const z0 = await st(() => harbor.player.me.z); await p.keyboard.down('KeyW'); await nap(700); await p.keyboard.up('KeyW');
@@ -135,7 +136,9 @@ const server = http.createServer((q, r) => {                        // assets lo
     ok('works the counter', await st(() => harbor.player.me.mode === 'counter'));
     const before = await st(() => harbor.state.totals.sales);
     for (let i = 0; i < 24; i++) { await p.keyboard.press('Space'); await nap(120); if (await st(() => Object.values(harbor.sim.runtime.counters)[0].phase !== 'scan')) break; }
-    await nap(500); await shot('payment');
+    await nap(900); await shot('payment'); const drawn = () => st(() => harbor.player.register.view().taken);
+    const spot = await st(() => { const f = harbor.state.furniture.find((x) => x.uid === harbor.player.counter), a = f.rot * Math.PI / 2, v = harbor.world.camera.position.clone().set(f.x + Math.sin(a) * 0.46, 1.16, f.z + Math.cos(a) * 0.46).project(harbor.world.camera); return [(v.x + 1) * 640, (1 - v.y) * 360]; });
+    ok('the payment waits in their hand', !(await drawn())); await p.mouse.click(...spot); await nap(700); ok('a click on the hand takes it', await drawn()); await shot('taken');
     const due = () => st(() => { const v = harbor.player.register.view(), c = harbor.sim.runtime.counters[v.uid]; return {method: c.method, v: c.method === 'tap' ? v.entry : (v.given || []).reduce((n, x) => n + x, 0)}; });
     if (await st(() => { const c = harbor.sim.runtime.counters[harbor.player.counter]; return c.method === 'tap' || c.changeDue > 0; })) {
       if ((await due()).method === 'tap') { await p.keyboard.press('Digit7'); await p.keyboard.press('Digit3'); } else await p.keyboard.press('Space');

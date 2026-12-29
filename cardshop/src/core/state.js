@@ -36,8 +36,8 @@ export function newGame({shopName = 'Holo Harbor', seed = (Date.now() ^ (uidCoun
   furn('recycler', 2.6, -5.0, 3);
   furn('plant_fern', -2.6, -0.5, 0);
   const carton = (product, qty, x, z) => s.cartons.push({uid: nextUid(s), kind: 'stock', product, qty, furn: null, x, z, rot: 0, where: 'floor', rack: null});
-  carton('pack_dawn', 32, 4.0, 2.4);
-  carton('pack_dawn', 32, 4.9, 2.4);
+  carton('pack_dawn', 32, 6.8, 2.4);
+  carton('pack_dawn', 32, 7.7, 2.4);
   return s;
 }
 

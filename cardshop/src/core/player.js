@@ -241,7 +241,7 @@ export function createPlayer({canvas, state, sim, bus, world, ui, audio, setting
   function leaseLot() {
     if (leasing < performance.now()) { leasing = performance.now() + 4000; audio.play('tick'); context = null; return; }
     leasing = 0; const r = say(sim.leaseLot());
-    if (r.ok) ui.toast('Building B is yours. The new door is at the back of your left wall', 'good');
+    if (r.ok) ui.toast('Building B is yours. The new door is at the back of your right wall', 'good');
   }
   const sellKey = (c) => K('C', `Sell for ${fmt(sim.kitValue(c))}`, () => sellKit(c));
   // Packs straight off the shelf, up to a handful.
@@ -271,7 +271,7 @@ export function createPlayer({canvas, state, sim, bus, world, ui, audio, setting
     switch (h.kind) {
       case 'lease': {
         const q = sim.lotQuote(), ready = state.level >= q.level;
-        return {title: 'Building B', detail: `Twelve by six metres of stock room with its own entrance and a door into your shop. ${fmt(q.cost)} once and ${fmt(q.rent)} rent a day.${ready ? '' : ` Unlocks at rank ${q.level}.`}`,
+        return {title: 'Building B', detail: `A stock room twelve metres long and four wide, with its own entrance and a door into your shop. ${fmt(q.cost)} once and ${fmt(q.rent)} rent a day.${ready ? '' : ` Unlocks at rank ${q.level}.`}`,
           keys: ready && !c ? [K('LMB', leasing > performance.now() ? 'Click again to rent it' : 'Rent it', leaseLot)] : []};
       }
       case 'openSign': return {

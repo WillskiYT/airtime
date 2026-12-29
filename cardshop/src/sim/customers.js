@@ -90,7 +90,7 @@ export function installCustomers(S) {
     for (let i = 0, n = S.earlyBirds(); i < n; i++) {
       const p = S.spawn(false);
       if (!p) return;
-      const at = nav.nearest(-1.9 - (i % 4) * 0.75 + rng.range(-0.12, 0.12), 1.3 + Math.floor(i / 4) * 0.8 + rng.range(-0.15, 0.15), 1.5);
+      const at = nav.nearest(-1.9 - (i % 5) * 0.75 + rng.range(-0.12, 0.12), 1.3 + Math.floor(i / 5) * 0.8 + rng.range(-0.15, 0.15), 1.5);
       if (!at) { run.customers.pop(); return; }
       Object.assign(p, {x: at.x, z: at.z, do: 'outside', then: null, goal: null, path: null, speed: 0, anim: 'idle', heading: Math.PI, early: true, t: state.day === 1 ? 700 : rng.range(100, 320), lag: 0.4 + i * rng.range(0.7, 1.3)});
     }
@@ -353,7 +353,7 @@ export function installCustomers(S) {
     const c = S.counters()[0], lines = S.allLineSpots();
     let best = null;
     for (let i = 0; i < 14; i++) {
-      const m = rng.pick(state.modules.filter((o) => o.kind === 'shop')), at = nav.nearest(m.cx * 6 + rng.range(-2.4, 2.4), -m.cz * 6 - rng.range(0.8, 5.4), 0.6);
+      const m = rng.pick(state.modules.filter((o) => o.kind === 'shop')), r = L.room(m), at = nav.nearest(rng.range(r.x0 + 0.6, r.x1 - 0.6), -m.cz * 6 - rng.range(0.8, 5.4), 0.6);
       if (!at || at.z > -1.9 && Math.abs(at.x) < 1.6 || at.z > -0.3) continue;
       if (lines.some((s) => Math.hypot(s.x - at.x, s.z - at.z) < 0.8)) continue;
       const d = c ? Math.abs(Math.hypot(c.x - at.x, c.z - at.z) - 2) : 0;

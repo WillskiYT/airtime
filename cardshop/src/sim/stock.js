@@ -234,11 +234,11 @@ export function installStock(S) {
     moduleQuote: () => ({cost: moduleCost(), level: moduleLevel(), rent: S.moduleRent(), spots: L.dockable(state)}),
     buyModule(cx, cz, kind = 'shop') {
       if (!['shop', 'storage'].includes(kind)) return no('Pick shop or storage');
-      if (!L.dockable(state).some((c) => c.cx === cx && c.cz === cz)) return no(cx < 0 && !L.hasLot(state) ? 'That side is building B. Rent it first' : 'Nothing can dock there');
+      if (!L.dockable(state).some((c) => c.cx === cx && c.cz === cz)) return no(cx > 0 && !L.hasLot(state) ? 'That side is building B. Rent it first' : 'Nothing can dock there');
       if (state.level < moduleLevel()) return no(`Your next module unlocks at rank ${moduleLevel()}`);
       const cost = moduleCost();
       if (state.money < cost) return no(`A module costs ${fmt(cost)}`);
-      const why = changeModules([...state.modules, {cx, cz, kind, ...(cx < 0 && L.hasLot(state) ? {b: true} : {})}]);
+      const why = changeModules([...state.modules, {cx, cz, kind, ...(cx > 0 && L.hasLot(state) ? {b: true} : {})}]);
       if (why) return no(why);
       S.spend(cost, 'module');
       S.stat('modules');

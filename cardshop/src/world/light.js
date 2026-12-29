@@ -57,8 +57,9 @@ export function createLight({renderer, scene, state}) {
     dirty() { dirty = true; },
     rooms() {
       const a = cells.image.data; a.fill(0);
-      for (const m of state.modules) a[(m.cz * 8 + m.cx + 2) * 4] = m.kind === 'storage' ? 2 : 1;
-      cells.needsUpdate = true; dirty = true; setRooms((x, z) => (x < -2 || x > 2 || z > 3 || z < 0 ? 0 : a[(z * 8 + x + 2) * 4]));
+      for (const m of state.modules) a[(m.cz * 8 + m.cx + 2) * 4] = m.kind === 'storage' && !m.b ? 2 : 1;
+      cells.needsUpdate = true; dirty = true; const slim = L.hasLot(state);
+      setRooms((x, z, at) => (x < -2 || x > 2 || z > 3 || z < 0 || (slim && at > L.LOT.x1) ? 0 : a[(z * 8 + x + 2) * 4]));
     },
     setSize(n) {                                                             // 0 turns the key light's shadows off
       if (n === size) return; size = n;

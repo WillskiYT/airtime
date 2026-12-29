@@ -10,7 +10,7 @@ import {canvas, texture} from './art.js';
 import {SIGN, paintSigns} from './signs.js';
 
 const PI = Math.PI, H = PI / 2, {CELL, WALL, WALL_H, DOOR_W, GATE_W, CONCOURSE: C, PAD, LOT} = L;
-const GATE_H = 2.3, DOOR_H = 2.45, CEIL = 4.7, WALLS = 3, RING = 92, CORE = WALL - 0.012, STEEL = '#1d1e20', JOINT = '#0f0f10';
+const LEAF_H = 2.06, LINTEL = 2.12, GATE_H = 2.3, DOOR_H = 2.45, CEIL = 4.7, WALLS = 3, RING = 92, CORE = WALL - 0.012, STEEL = '#1d1e20', JOINT = '#0f0f10';
 const TRIM = {steel: 'steel', raw: 'chrome', metal: 'brass', enamel: 'plastic', oak: 'oak'};
 
 export function createStation(scene, state, cards) {
@@ -93,18 +93,19 @@ export function createStation(scene, state, cards) {
   for (const s of [-1, 1]) leaf.box(0.05, DOOR_H - 0.03, 0.045, {x: s * (lw / 2 - 0.025), y: 0.015, m: 'steel'}); leaf.box(lw, 0.09, 0.045, {y: 0.015, m: 'steel'}); leaf.box(lw, 0.06, 0.045, {y: DOOR_H - 0.075, m: 'steel'});
   for (const s of [-1, 1]) { leaf.cyl(0.011, 0.011, 0.7, {x: -lw / 2 + 0.09, y: 0.78, z: s * 0.05, seg: 10, m: 'chrome', r: 0}); for (const y of [0.84, 1.42]) leaf.cyl(0.007, 0.007, 0.05, {x: -lw / 2 + 0.09, y, z: s * 0.05 - (s > 0 ? 0.05 : 0), rx: H, seg: 6, r: 0, m: 'chrome'}); }
   pane.quad(lw - 0.1, DOOR_H - 0.16, {y: DOOR_H / 2, c: '#dfe9ee'}); pane.quad(0.17, 0.24, {x: 0.22, y: 1.5, z: 0.004, c: '#dfe9ee'});
-  // Building B's inner door is a pair of steel leaves with a wired window.
-  const slab = new Geo(), port = new Geo(), sw = LOT.door.w / 2 - 0.01, SH = GATE_H - 0.07;
-  slab.box(sw, 1.3, 0.044, {y: 0.012, m: 'steel', c: '#33373b'}); slab.box(sw, SH - 2.0, 0.044, {y: 1.98, m: 'steel', c: '#33373b'}); for (const q of [-1, 1]) slab.box(sw / 2 - 0.14, 0.7, 0.044, {x: q * (sw / 4 + 0.07), y: 1.3, r: 0, m: 'steel', c: '#33373b'});
-  slab.box(sw - 0.02, 0.24, 0.048, {y: 0.02, r: 0.001, m: 'chrome', rough: 0.45}); for (const z of [-1, 1]) slab.box(0.03, 0.5, 0.03, {x: -sw / 2 + 0.08, y: 0.72, z: z * 0.036, m: 'chrome'}); port.quad(0.28, 0.7, {y: 1.65, c: '#dfe9ee'});
+  // Building B has two hinged doors, one to the concourse and one into the shop. The leaf hangs from its own edge.
+  const swing = new Geo(), lw2 = LOT.door.w - 0.1;
+  swing.box(lw2, LEAF_H, 0.044, {x: lw2 / 2, y: 0.012, r: 0.003, m: 'walnut', c: '#3b302a'}); for (const z of [-1, 1]) { swing.box(lw2 - 0.1, 0.2, 0.004, {x: lw2 / 2, y: 0.04, z: z * 0.023, r: 0.001, m: 'chrome', rough: 0.45}); swing.box(0.045, 0.2, 0.008, {x: lw2 - 0.075, y: 0.95, z: z * 0.026, r: 0.002, m: 'plastic', c: '#cfd2d4', rough: 0.3}); swing.box(0.014, 0.014, 0.04, {x: lw2 - 0.075, y: 1.075, z: z * 0.045, r: 0.003, m: 'plastic', c: '#cfd2d4', rough: 0.3}); swing.box(0.13, 0.018, 0.014, {x: lw2 - 0.13, y: 1.073, z: z * 0.062, r: 0.004, m: 'plastic', c: '#cfd2d4', rough: 0.3}); }
+  for (const y of [0.22, 1.0, 1.82]) swing.cyl(0.011, 0.011, 0.11, {x: 0, y, z: 0.022, seg: 10, r: 0.001, m: 'plastic', c: '#cfd2d4', rough: 0.3});
   const inst = (geo, mat, name, n, order = 0) => { const m = new THREE.InstancedMesh(geo, mat, n); m.name = name; m.frustumCulled = false; m.renderOrder = order; conc.add(m); return m; };
-  const glazed = [inst(leaf.build(), paint, 'doors', 4), inst(pane.build(), glassMat, 'doorGlass', 4, 3)], solid = [inst(slab.build(), paint, 'innerDoors', 2), inst(port.build(), glassMat, 'innerDoorGlass', 2, 3)];
-  const GATES = [{x: 0, z: 0, w: DOOR_W, ry: 0, set: glazed, at: 0}, {x: LOT.x, z: 0, w: DOOR_W, ry: 0, set: glazed, at: 2}, {x: LOT.door.x, z: LOT.door.z, w: LOT.door.w, ry: H, set: solid, at: 0}];
-  const dm = new THREE.Matrix4(), base = new THREE.Matrix4(), turn = new THREE.Matrix4().makeRotationY(PI), doorT = [0, 0, 0], working = [true, false, false];
+  const glazed = [inst(leaf.build(), paint, 'doors', 2), inst(pane.build(), glassMat, 'doorGlass', 2, 3)], hinged = inst(swing.build(), paint, 'hingedDoors', 2);
+  // Street door: hinged at the shop's end, opens outward. Inner door: hinged at the back, opens into the shop.
+  const HINGES = [{x: LOT.front.x - lw2 / 2, z: 0.05, shut: 0, turn: -1.75}, {x: LOT.door.x - 0.05, z: LOT.door.z - lw2 / 2, shut: -H, turn: -1.75}];
+  const dm = new THREE.Matrix4(), turn = new THREE.Matrix4().makeRotationY(PI), doorT = [0, 0, 0], working = [true, false, false];
   const placeDoors = (k) => {
-    const d = GATES[k];
-    for (const s of [-1, 1]) { base.makeRotationY(d.ry).setPosition(d.x, 0, d.z).multiply(dm.makeTranslation(s * (d.w / 4 + doorT[k] * (d.w / 2 - 0.06)), 0, 0)); if (s < 0) base.multiply(turn); for (const m of d.set) m.setMatrixAt(d.at + (s < 0 ? 0 : 1), base); }
-    for (const m of d.set) m.instanceMatrix.needsUpdate = true;
+    if (k) { const d = HINGES[k - 1], e = doorT[k] * doorT[k] * (3 - 2 * doorT[k]); hinged.setMatrixAt(k - 1, dm.makeRotationY(d.shut + d.turn * e).setPosition(d.x, 0, d.z)); hinged.instanceMatrix.needsUpdate = true; return; }
+    for (const s of [-1, 1]) { dm.makeTranslation(s * (DOOR_W / 4 + doorT[0] * (DOOR_W / 2 - 0.06)), 0, 0); if (s < 0) dm.multiply(turn); for (const m of glazed) m.setMatrixAt(s < 0 ? 0 : 1, dm); }
+    for (const m of glazed) m.instanceMatrix.needsUpdate = true;
   };
   const SIGN_AT = {x: 2.05, y: 2.46, w: 1.0, h: 0.37, z: 0.12};
   const signs = ['open', 'closed'].map((k) => { const g = new Geo(); for (const s of [1, -1]) g.within({x: SIGN_AT.x, y: SIGN_AT.y, z: s * SIGN_AT.z, ry: s < 0 ? PI : 0}, () => { g.box(SIGN_AT.w, SIGN_AT.h, 0.03, {mid: true, m: 'gloss'}); g.quad(SIGN_AT.w - 0.02, SIGN_AT.h - 0.02, {z: 0.0155, uv: SIGN[k], glow: k === 'open' ? 2.4 : 0.8}); }); for (const s of [-1, 1]) g.cyl(0.004, 0.004, 0.24, {x: SIGN_AT.x + s * 0.4, y: SIGN_AT.y + 0.18, z: 0.12, seg: 5, r: 0, m: 'steel'}); return add(conc, g.build(), k); });
@@ -116,7 +117,7 @@ export function createStation(scene, state, cards) {
     slab(g, x0, z0, st) { flat(g, x0 + 3, 0, z0 + 3, 6, 6, {m: 'concrete', c: st.colors[0], rough: 0.36}); for (const o of [0, 3]) { flat(g, x0 + o, 0.0015, z0 + 3, 0.007, 6, {m: 'concrete', c: st.colors[2], rough: 0.9}); flat(g, x0 + 3, 0.0015, z0 + o, 6, 0.007, {m: 'concrete', c: st.colors[2], rough: 0.9}); } },
     carpet(g, x0, z0, st) { for (let i = 0; i < 12; i++) for (let j = 0; j < 12; j++) flat(g, x0 + 0.25 + i * 0.5, 0, z0 + 0.25 + j * 0.5, 0.498, 0.498, {m: 'carpet', c: tone(st.colors[(i + j) % 2], 0.92 + 0.16 * rnd(i * 13 + j * 7 + x0)), grain: (i + j) % 2 ? 0 : 2}); flat(g, x0 + 3, -0.002, z0 + 3, 6, 6, {m: 'carpet', c: st.colors[2]}); },
     checker(g, x0, z0, st) { flat(g, x0 + 3, -0.001, z0 + 3, 6, 6, {m: 'concrete', c: st.colors[2], rough: 0.8}); for (let i = 0; i < 12; i++) for (let j = 0; j < 12; j++) flat(g, x0 + 0.25 + i * 0.5, 0, z0 + 0.25 + j * 0.5, 0.496, 0.496, {layer: 'terrazzo', c: st.colors[(i + j) % 2], rough: 0.2}); },
-    planks(g, x0, z0, st) { flat(g, x0 + 3, 0, z0 + 3, 6, 6, {layer: 'planks', c: st.colors[0], rough: 0.4, grain: 2}); },
+    planks(g, x0, z0, st, wide = 6) { flat(g, x0 + wide / 2, 0, z0 + 3, wide, 6, {layer: 'planks', c: st.colors[0], rough: 0.4, grain: 2}); },
     terrazzo(g, x0, z0, st) { flat(g, x0 + 3, 0, z0 + 3, 6, 6, {layer: 'terrazzo', c: st.colors[0], rough: 0.22}); for (let o = 0; o < 6; o += 1.5) { flat(g, x0 + o, 0.0015, z0 + 3, 0.006, 6, {m: 'brass'}); flat(g, x0 + 3, 0.0015, z0 + o, 6, 0.006, {m: 'brass'}); } },
     rubber(g, x0, z0, st) { flat(g, x0 + 3, 0, z0 + 3, 6, 6, {m: 'rubber', c: st.colors[0], rough: 0.6}); },
     parquet(g, x0, z0, st) { for (let i = 0; i < 12; i++) for (let j = 0; j < 12; j++) { const across = (i + j) % 2; for (let k = 0; k < 4; k++) { const o = (k - 1.5) * 0.125; flat(g, x0 + 0.25 + i * 0.5 + (across ? o : 0), 0, z0 + 0.25 + j * 0.5 + (across ? 0 : o), across ? 0.1235 : 0.4985, across ? 0.4985 : 0.1235, {m: 'walnut', grain: across ? 2 : 0, c: tone(st.colors[0], 0.8 + 0.4 * rnd(i * 31 + j * 17 + k * 5)), rough: 0.34}); } } flat(g, x0 + 3, -0.001, z0 + 3, 6, 6, {m: 'walnut', c: st.colors[2]}); },
@@ -141,10 +142,11 @@ export function createStation(scene, state, cards) {
     wipe(shop); T.glows = [];
     const st = {wall: STYLE[state.style.wall] || STYLE.cream, floor: STYLE[state.style.floor] || STYLE.dockplate, trim: STYLE[state.style.trim] || STYLE.tangerine};
     const tm = {m: TRIM[st.trim.pattern] || 'steel', c: st.trim.colors[0]}, f = new Geo(), w = new Geo(), g = new Geo(), top = new Geo(), gl = new Geo(), t = WALL / 2;
-    const kindOf = (key) => { const [a, b] = key.split(',').map(Number); return L.moduleAt(state, a, b)?.kind; };
+    // Building B is fitted out one way whatever it is used for: slatted boards and planks.
+    const look = (m) => (m?.b ? 'lot' : m?.kind), kindOf = (key) => { const [a, b] = key.split(',').map(Number); return look(L.moduleAt(state, a, b)); };
     for (const m of state.modules) {
-      const x0 = m.cx * CELL - CELL / 2, x1 = x0 + CELL, z1 = -m.cz * CELL, z0 = z1 - CELL, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, stock = m.kind === 'storage';
-      if (stock) flat(f, cx, 0, cz, 6, 6, {m: 'concrete', c: '#6b6a67', rough: 0.55}); else (FLOORS[st.floor.pattern] || FLOORS.slab)(f, x0, z0, st.floor);
+      const {x0, x1, z0, z1} = L.room(m), cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, stock = look(m) === 'storage', deck = m.b ? STYLE.planks : st.floor;
+      if (stock) flat(f, cx, 0, cz, 6, 6, {m: 'concrete', c: '#6b6a67', rough: 0.55}); else (FLOORS[deck.pattern] || FLOORS.slab)(f, x0, z0, deck, x1 - x0);
       top.grid([x0, WALL_H, z0], [x1, WALL_H, z0], [x0, WALL_H, z1], [0, -1, 0], 1, 1, {m: 'plaster', c: stock ? '#7b7d7c' : '#3d3c3a'});
       if (stock) {
         for (const s of [-1, 1]) { flat(f, cx + s * 1.95, 0.002, cz, 0.06, 5.2, {m: 'rubber', c: '#8d7a3f', rough: 0.7}); top.box(0.16, 0.05, 4.6, {x: cx + s * 1.5, y: WALL_H - 0.11, z: cz, m: 'paint', c: '#b7b9b8'}); for (const q of [-0.035, 0.035]) top.cyl(0.013, 0.013, 4.4, {x: cx + s * 1.5 + q, y: WALL_H - 0.125, z: cz - 2.2, rx: H, seg: 8, r: 0, c: '#f1f7ff', glow: 2.8}); }
@@ -152,31 +154,33 @@ export function createStation(scene, state, cards) {
         continue;
       }
       // Exposed services: spiral duct, conduit, sprinkler line. Track with two spots at every lattice point.
-      top.cyl(0.15, 0.15, CELL, {x: cx, y: WALL_H - 0.19, z: z0, rx: H, seg: 18, r: 0, open: true, m: 'chrome', c: '#6f7275', rough: 0.45}); for (let i = 0; i < 6; i++) top.cyl(0.157, 0.157, 0.02, {x: cx, y: WALL_H - 0.19, z: z0 + 0.5 + i, rx: H, m: 'chrome', c: '#7b7e81', seg: 18, r: 0, open: true});
-      top.box(0.3, 0.04, 0.5, {x: cx, y: WALL_H - 0.36, z: cz, m: 'steel'}); for (let i = 0; i < 7; i++) top.box(0.26, 0.012, 0.012, {x: cx, y: WALL_H - 0.366, z: cz - 0.2 + i * 0.066, r: 0, m: 'iron', skip: ['top', 'left', 'right']});
-      top.cyl(0.018, 0.018, CELL, {x: cx + 2.55, y: WALL_H - 0.07, z: z0, rx: H, seg: 8, r: 0, open: true, m: 'iron', c: '#6b2f28', metal: 0.3}); top.cyl(0.011, 0.011, CELL, {x: cx - 2.6, y: WALL_H - 0.05, z: z0, rx: H, seg: 6, r: 0, open: true, m: 'chrome'});
-      for (const s of [-1, 1]) {
-        const x = cx + s * 1.5; top.box(0.034, 0.03, CELL - 0.3, {x, y: WALL_H - 0.19, z: cz, m: 'steel', c: '#141415'});
+      // Building B is too narrow for two tracks, so the duct hangs beside the one it has.
+      const duct = m.b ? x1 - 0.7 : cx;
+      top.cyl(0.15, 0.15, CELL, {x: duct, y: WALL_H - 0.19, z: z0, rx: H, seg: 18, r: 0, open: true, m: 'chrome', c: '#6f7275', rough: 0.45}); for (let i = 0; i < 6; i++) top.cyl(0.157, 0.157, 0.02, {x: duct, y: WALL_H - 0.19, z: z0 + 0.5 + i, rx: H, m: 'chrome', c: '#7b7e81', seg: 18, r: 0, open: true});
+      top.box(0.3, 0.04, 0.5, {x: duct, y: WALL_H - 0.36, z: cz, m: 'steel'}); for (let i = 0; i < 7; i++) top.box(0.26, 0.012, 0.012, {x: duct, y: WALL_H - 0.366, z: cz - 0.2 + i * 0.066, r: 0, m: 'iron', skip: ['top', 'left', 'right']});
+      top.cyl(0.018, 0.018, CELL, {x: x1 - 0.45 + (m.b ? 0.25 : 0), y: WALL_H - 0.07, z: z0, rx: H, seg: 8, r: 0, open: true, m: 'iron', c: '#6b2f28', metal: 0.3}); top.cyl(0.011, 0.011, CELL, {x: x0 + 0.4, y: WALL_H - 0.05, z: z0, rx: H, seg: 6, r: 0, open: true, m: 'chrome'});
+      for (const s of m.b ? [-1] : [-1, 1]) {
+        const x = m.cx * CELL + s * 1.5; top.box(0.034, 0.03, CELL - 0.3, {x, y: WALL_H - 0.19, z: cz, m: 'steel', c: '#141415'});
         for (const q of [-1, 1]) top.cyl(0.004, 0.004, 0.16, {x, y: WALL_H - 0.16, z: cz + q * 2.2, seg: 5, r: 0, m: 'steel'});
         for (const q of [-1, 1]) for (const e of [-1, 1]) {
-          const z = cz + q * 1.5 + e * 0.32, lean = 0.42, a = s * H + (e * 0.5);
+          const z = cz + q * 1.5 + e * 0.32, lean = 0.42, a = (m.b ? e : s) * H + (e * 0.5);
           top.within({x, y: WALL_H - 0.215, z, ry: a}, () => { top.box(0.03, 0.05, 0.03, {y: -0.045, r: 0, m: 'steel', skip: ['top']}); top.within({y: -0.075, rx: -lean}, () => { top.cyl(0.036, 0.042, 0.13, {y: -0.11, seg: 12, r: 0, m: 'steel', c: '#161617'}); top.disc(0.033, 0.033, {y: -0.1105, rx: H, seg: 14, c: '#ffe0b4', glow: 7}); }); });
           T.glows.push([x - Math.sin(a) * -0.04, WALL_H - 0.4, z, 0.34, '#ffc98a', 0.2]);
         }
       }
       // Steel beam where two rooms meet.
       for (const [nx, nz] of [[1, 0], [0, 1]]) {
-        const o = L.moduleAt(state, m.cx + nx, m.cz + nz); if (!o || o.kind !== m.kind) continue;
-        top.within({x: nx ? x1 : cx, y: WALL_H - 0.2, z: nz ? z0 : cz, ry: nx ? H : 0}, () => { top.box(CELL, 0.02, 0.16, {m: 'steel', c: '#262729'}); top.box(CELL, 0.17, 0.02, {y: 0.02, m: 'steel', c: '#262729'}); });
+        const o = L.moduleAt(state, m.cx + nx, m.cz + nz); if (!o || look(o) !== look(m)) continue;
+        top.within({x: nx ? x1 : cx, y: WALL_H - 0.2, z: nz ? z0 : cz, ry: nx ? H : 0}, () => { const long = nx ? CELL : x1 - x0; top.box(long, 0.02, 0.16, {m: 'steel', c: '#262729'}); top.box(long, 0.17, 0.02, {y: 0.02, m: 'steel', c: '#262729'}); });
       }
     }
     let seed = 1;
     // Building B shows its shut entrance from day one, with a notice that it is to let.
     const mine = L.hasLot(state), empty = !mine && !L.lotTaken(state), runs = L.walls(state);
-    working[1] = working[2] = mine; for (const m of solid) m.visible = mine; for (const m of glazed) m.count = mine || empty ? 4 : 2; for (const k of [0, 1, 2]) { if (!working[k]) doorT[k] = 0; placeDoors(k); }
-    if (empty) runs.push({x1: LOT.x - 3, z1: 0, x2: LOT.x + 3, z2: 0, nx: 0, nz: -1, kind: 'front', empty: true, gap: {from: (CELL - DOOR_W) / 2, to: (CELL + DOOR_W) / 2}});
+    working[1] = working[2] = mine; hinged.count = mine ? 2 : 1; hinged.visible = mine || empty; for (const k of [0, 1, 2]) { if (!working[k]) doorT[k] = 0; placeDoors(k); }
+    if (empty) runs.push({x1: LOT.x0, z1: 0, x2: LOT.x1, z2: 0, len: LOT.w, lot: true, nx: 0, nz: -1, kind: 'front', empty: true, gap: L.frontGap()});
     for (const run of runs) {
-      const ux = (run.x2 - run.x1) / CELL, uz = (run.z2 - run.z1) / CELL;
+      const LEN = run.len, ux = (run.x2 - run.x1) / LEN, uz = (run.z2 - run.z1) / LEN;
       // side = 1 draws the face towards module a, -1 the other one. spans = [[from, to, y0, y1], ...]
       const face = (side, kind, spans) => {
         const nx = run.nx * side, nz = run.nz * side, ry = Math.atan2(nx, nz), rx = Math.cos(ry), rz = -Math.sin(ry), fwd = rx * ux + rz * uz > 0;
@@ -185,31 +189,60 @@ export function createStation(scene, state, cards) {
           dst.within({x: run.x1 + ux * s + nx * t, z: run.z1 + uz * s + nz * t, ry}, () => {
             const W = b - a;
             if (kind === 'storage') { dst.quad(W, y1 - y0, {x: W / 2, y: (y0 + y1) / 2, m: 'plaster', c: '#83868a'}); if (y0 === 0) { dst.quad(W, 1.1, {x: W / 2, y: 0.55, z: 0.001, m: 'plaster', c: '#4d5257', rough: 0.55}); dst.box(W, 0.1, 0.012, {x: W / 2, z: 0.006, m: 'rubber'}); } }
+            else if (kind === 'lot') {
+              dst.quad(W, y1 - y0, {x: W / 2, y: (y0 + y1) / 2, m: 'matte', c: '#1b1511'}); const TOP = 2.48, B = 0.155;
+              for (let j = 0; j * B < TOP; j++) { const lo = Math.max(y0, j * B), hi = Math.min(y1, Math.min(TOP, (j + 1) * B)) - 0.012; if (hi - lo > 0.02) dst.box(W, hi - lo, 0.014, {x: W / 2, y: lo, z: 0.007, r: 0, skip: ['back', 'left', 'right'], m: 'oak', c: tone('#a08b6c', 0.9 + 0.16 * rnd(j * 7 + 3))}); }
+              if (y1 > TOP) { const lo = Math.max(y0, TOP); dst.box(W, y1 - lo, 0.02, {x: W / 2, y: lo, z: 0.01, r: 0, skip: ['back', 'left', 'right'], m: 'walnut', c: '#574234'}); }
+              if (y0 === 0) dst.box(W, 0.09, 0.022, {x: W / 2, z: 0.011, m: 'walnut', c: '#4a3324'});
+            }
             else { finish(dst, st.wall, W, y0, y1, seed); if (y0 === 0) dst.box(W, 0.11, 0.022, {x: W / 2, z: 0.011, ...tm}); if (y1 === WALL_H) dst.box(W, 0.03, 0.02, {x: W / 2, y: WALL_H - 0.03, z: 0.01, m: 'steel'}); }
           });
         }
       };
       // The core stops short of the finish on either side, or the two would flicker through each other.
       const cap = (a, b, y0, y1) => { const mid = (a + b) / 2; w.box(ux ? b - a : CORE, y1 - y0, uz ? b - a : CORE, {x: run.x1 + ux * mid, y: y0, z: run.z1 + uz * mid, r: 0, m: 'plaster', c: '#1c1c1d'}); };
-      if (run.kind === 'outer') { cap(0, CELL, 0, WALL_H); face(1, kindOf(run.a), [[0, CELL, 0, WALL_H]]); }
+      if (run.kind === 'outer') { cap(0, LEN, 0, WALL_H); face(1, kindOf(run.a), [[0, LEN, 0, WALL_H]]); }
       else if (run.kind === 'divider') {
-        const {from, to} = run.gap || {from: 0, to: 0}, spans = run.gap ? [[0, from, 0, WALL_H], [to, CELL, 0, WALL_H], [from, to, GATE_H, WALL_H]] : [[0, CELL, 0, WALL_H]], mid = (from + to) / 2, wide = to - from;
+        const {from, to} = run.gap || {from: 0, to: 0}, GH = run.party ? LINTEL : GATE_H, spans = run.gap ? [[0, from, 0, WALL_H], [to, LEN, 0, WALL_H], [from, to, GH, WALL_H]] : [[0, LEN, 0, WALL_H]], mid = (from + to) / 2, wide = to - from;
         for (const q of spans) cap(...q); face(1, kindOf(run.a), spans); face(-1, kindOf(run.b), spans);
         if (!run.gap) continue;
         const shopSide = !run.party && kindOf(run.a) === 'shop' ? 1 : -1, spot = {x: run.x1 + ux * mid, z: run.z1 + uz * mid};
         g.within({...spot, ry: Math.atan2(run.nx * shopSide, run.nz * shopSide)}, () => {
-          for (const s of [-1, 1]) g.box(0.07, GATE_H, WALL + 0.06, {x: s * (wide / 2 - 0.02), ...tm}); g.box(wide + 0.03, 0.07, WALL + 0.06, {y: GATE_H - 0.05, ...tm}); g.box(wide - 0.1, 0.006, WALL + 0.1, {m: 'chrome', rough: 0.5});
-          if (run.party) for (const s of [-1, 1]) g.within({ry: s < 0 ? PI : 0}, () => { g.box(0.32, 0.32, 0.02, {y: GATE_H + 0.1, z: t + 0.022, m: 'steel'}); g.quad(0.3, 0.3, {y: GATE_H + 0.26, z: t + 0.033, uv: s > 0 ? SIGN.b : SIGN.bay2, glow: 0.9}); });
-          else { g.box(0.72, 0.18, 0.02, {y: GATE_H + 0.16, z: t + 0.022, m: 'steel'}); g.quad(0.7, 0.166, {y: GATE_H + 0.25, z: t + 0.033, uv: SIGN.crew, c: '#dddddd', rough: 0.5}); }
+          for (const s of [-1, 1]) g.box(0.07, GH, WALL + 0.06, {x: s * (wide / 2 - 0.02), ...tm}); g.box(wide + 0.03, 0.07, WALL + 0.06, {y: GH - 0.05, ...tm}); g.box(wide - 0.1, 0.006, WALL + 0.1, {m: 'chrome', rough: 0.5});
+          if (run.party) for (const s of [-1, 1]) g.within({ry: s < 0 ? PI : 0}, () => { g.box(0.32, 0.32, 0.02, {y: GH + 0.1, z: t + 0.022, m: 'steel'}); g.quad(0.3, 0.3, {y: GH + 0.26, z: t + 0.033, uv: s > 0 ? SIGN.b : SIGN.bay2, glow: 0.9}); });
+          else { g.box(0.72, 0.18, 0.02, {y: GH + 0.16, z: t + 0.022, m: 'steel'}); g.quad(0.7, 0.166, {y: GH + 0.25, z: t + 0.033, uv: SIGN.crew, c: '#dddddd', rough: 0.5}); }
           // Clear strip curtain, tied half open. Building B has a proper door instead.
           if (!run.party) for (let i = 0; i < 7; i++) { const x = (i < 4 ? -0.8 + i * 0.1 : 0.4 + (i - 3) * 0.1); gl.push({...spot, ry: Math.atan2(run.nx, run.nz)}); gl.quad(0.13, GATE_H - 0.12, {x, y: GATE_H / 2, z: (i % 2) * 0.012, ry: 0.12, c: '#cfd8d6'}); gl.pop(); }
         });
+      } else if (run.gap && run.x1 === LOT.x0) {
+        // Building B: block front with one window, and at the shop's end a door with a narrow light beside it. Measured from
+        // the far end (u); U turns that into x.
+        const X = run.x1, U = (u) => X + LEN - u, from = LEN - run.gap.to, to = LEN - run.gap.from, side = from - 0.62, win = [0.36, 1.42, 1.0, 2.25], walled = [[0, win[0], 0, WALL_H], [win[0], win[1], 0, win[2]], [win[0], win[1], win[3], WALL_H], [win[1], side, 0, WALL_H], [side, from, 0, 0.3], [side, to, LINTEL, WALL_H], [to, LEN, 0, WALL_H]];
+        for (const q of walled) [q[0], q[1]] = [LEN - q[1], LEN - q[0]];
+        for (const q of walled) cap(...q); if (!run.empty) face(1, kindOf(run.a), walled);
+        const ROW = 0.4; for (const [a, b, y0, y1] of walled) for (let j = 0; j * ROW < WALL_H; j++) for (let i = -1; i < 7; i++) {
+          const l = Math.max(a, i * 1.05 + (j % 2) * 0.52), h = Math.min(b, (i + 1) * 1.05 + (j % 2) * 0.52), lo = Math.max(y0, j * ROW), hi = Math.min(y1, (j + 1) * ROW); if (h - l < 0.03 || hi - lo < 0.03) continue;
+          g.box(h - l - 0.008, hi - lo - 0.008, 0.026, {x: X + (l + h) / 2, y: lo + 0.004, z: t + 0.013, r: 0.004, skip: ['back'], m: 'concrete', c: tone('#7c766c', 0.86 + 0.26 * rnd(i * 5 + j * 17))});
+        }
+        g.box(LEN, 0.1, 0.05, {x: X + LEN / 2, z: t + 0.02, m: 'steel'});
+        const post = (x, w, y0, y1, d = 0.13) => g.box(w, y1 - y0, WALL + d, {x: U(x), y: y0, m: 'steel', c: '#202225'}), rail = (a, b, y, h, d = 0.13) => g.box(b - a, h, WALL + d, {x: U((a + b) / 2), y, m: 'steel', c: '#202225'});
+        for (const x of [win[0], win[1]]) post(x, 0.07, win[2], win[3]); post((win[0] + win[1]) / 2, 0.045, win[2], win[3], 0.02); rail(win[0] - 0.035, win[1] + 0.035, win[3], 0.07); rail(win[0], win[1], 1.72, 0.045, 0.02); g.box(win[1] - win[0] + 0.24, 0.05, 0.32, {x: U((win[0] + win[1]) / 2), y: win[2] - 0.03, z: 0.05, m: 'concrete', c: '#8b857a'});
+        gl.quad(win[1] - win[0] - 0.05, win[3] - win[2], {x: U((win[0] + win[1]) / 2), y: (win[2] + win[3]) / 2, c: '#dfe9ee'});
+        post(side, 0.08, 0, LINTEL); post(from + 0.01, 0.08, 0, LINTEL); post(to - 0.01, 0.08, 0, LINTEL); rail(side - 0.04, to + 0.03, LINTEL - 0.05, 0.13); rail(side, from, 0.27, 0.07, 0.02); gl.quad(from - side - 0.07, LINTEL - 0.36, {x: U((side + from) / 2), y: (LINTEL + 0.31) / 2, c: '#dfe9ee'});
+        g.box(to - from - 0.06, 0.008, WALL + 0.12, {x: U((from + to) / 2), m: 'chrome', rough: 0.5});
+        const mid = U((from + to) / 2), sx = U((side + from) / 2); for (const z of [0.72, ...(run.empty ? [] : [-0.62])]) { g.box(1.1, 0.012, 0.8, {x: mid, z, r: 0.004, m: 'carpet', c: '#1f2022'}); for (const s of [-1, 1]) g.box(1.14, 0.013, 0.02, {x: mid, z: z + s * 0.405, r: 0.003, m: 'rubber'}); }
+        if (run.empty) { g.box(LEN - 0.2, WALL_H - 0.1, 0.02, {x: X + LEN / 2, z: -0.13, r: 0, m: 'matte', c: '#0b0c0d'}); g.box(0.82, 0.686, 0.008, {x: U((win[0] + win[1]) / 2), y: 1.24, z: 0.03, r: 0.001, m: 'paper'}); g.quad(0.8, 0.667, {x: U((win[0] + win[1]) / 2), y: 1.583, z: 0.0345, uv: SIGN.letB, rough: 0.7}); }
+        else { for (const s of [-1, 1]) g.tube([[sx + s * 0.15, 1.5, 0.03], [sx, 1.68, 0.03]], 0.002, {seg: 1, tubeSeg: 4, m: 'rubber'}); g.cyl(0.007, 0.007, 0.012, {x: sx, y: 1.68, z: 0.018, rx: H, seg: 10, r: 0, m: 'chrome'}); g.box(0.36, 0.35, 0.01, {x: sx, y: 1.16, z: 0.03, r: 0.003, m: 'plastic', c: '#d9d6cd'}); g.quad(0.34, 0.33, {x: sx, y: 1.335, z: 0.0355, uv: SIGN.entry, rough: 0.5}); }
+        // Lit letter and a lamp over the door.
+        g.box(0.44, 0.44, 0.07, {x: mid, y: 2.52, z: t + 0.06, m: 'steel'}); g.quad(0.4, 0.4, {x: mid, y: 2.74, z: t + 0.0965, uv: SIGN.b, glow: run.empty ? 0.35 : 1.9});
+        g.box(1.5, 0.05, 0.42, {x: mid, y: 2.36, z: t + 0.2, m: 'steel'}); for (const q of [-0.4, 0.4]) { g.disc(0.04, 0.04, {x: mid + q, y: 2.359, z: t + 0.24, rx: H, c: '#ffe0b4', glow: run.empty ? 0.2 : 6, seg: 14}); if (!run.empty) T.glows.push([mid + q, 2.32, t + 0.24, 0.26, '#ffc98a', 0.2]); }
+        for (const s of [-1, 1]) g.box(0.16, WALL_H, WALL + 0.08, {x: X + LEN / 2 + s * (LEN / 2 - 0.06), z: 0.03, m: 'steel', c: '#232427'});
       } else {
         // Shop front. The entrance unit keeps solid walls beside the doors for the stations; the others are glass from the kerb up.
-        const x = run.x1 + 3, main = x === 0, HEAD = 2.86, SILL = run.gap ? 2.1 : 0.32, spans = run.gap ? [[0, run.gap.from], [run.gap.to, CELL]] : [[0, CELL]];
+        const x = run.x1 + 3, HEAD = 2.86, SILL = run.gap ? 2.1 : 0.32, spans = run.gap ? [[0, run.gap.from], [run.gap.to, CELL]] : [[0, CELL]];
         for (const [a, b] of spans) {
           const wd = b - a, mid = run.x1 + (a + b) / 2, n = run.gap ? 1 : 4;
-          if (run.gap) { cap(a, b, 0, SILL); if (!run.empty) face(1, kindOf(run.a), [[a, b, 0, SILL]]); if (!main) for (let i = 0; i < 4; i++) g.box(wd / 4 - 0.012, SILL - 0.16, 0.024, {x: mid + (i - 1.5) * wd / 4, y: 0.13, z: t + 0.012, r: 0.003, skip: ['back'], m: 'chrome', c: i % 3 ? '#4a4d51' : '#44474b', rough: 0.55, metal: 0.7}); else for (let i = 0, k = Math.round(wd / 0.07); i < k; i++) g.box(0.044, SILL - 0.16, 0.024, {x: mid - wd / 2 + (i + 0.5) * wd / k, y: 0.13, z: t + 0.012, r: 0.002, skip: ['back'], m: 'oak', c: tone('#7d5c3c', 0.8 + 0.4 * rnd(i * 3 + a * 9))}); g.quad(wd, SILL, {x: mid, y: SILL / 2, z: t + 0.001, m: 'felt', c: '#111112'}); g.box(wd, 0.13, 0.05, {x: mid, z: t + 0.015, m: 'steel'}); }
+          if (run.gap) { cap(a, b, 0, SILL); face(1, kindOf(run.a), [[a, b, 0, SILL]]); for (let i = 0, k = Math.round(wd / 0.07); i < k; i++) g.box(0.044, SILL - 0.16, 0.024, {x: mid - wd / 2 + (i + 0.5) * wd / k, y: 0.13, z: t + 0.012, r: 0.002, skip: ['back'], m: 'oak', c: tone('#7d5c3c', 0.8 + 0.4 * rnd(i * 3 + a * 9))}); g.quad(wd, SILL, {x: mid, y: SILL / 2, z: t + 0.001, m: 'felt', c: '#111112'}); g.box(wd, 0.13, 0.05, {x: mid, z: t + 0.015, m: 'steel'}); }
           else { g.box(wd, SILL, WALL, {x: mid, m: 'steel'}); g.box(wd, 0.03, 0.34, {x: mid, y: SILL, z: -0.06, m: 'oak'}); }
           g.box(wd, 0.05, WALL + 0.02, {x: mid, y: SILL - 0.02, m: 'steel'}); g.box(wd, WALL_H - HEAD, WALL, {x: mid, y: HEAD, m: 'steel'});
           for (let i = 0; i <= n; i++) g.box(0.06, HEAD - SILL, 0.1, {x: mid - wd / 2 + 0.03 + i * (wd - 0.06) / n, y: SILL, m: 'steel', c: bar});
@@ -220,26 +253,23 @@ export function createStation(scene, state, cards) {
           g.push({x}); for (const s of [-1, 1]) g.box(0.07, HEAD, WALL + 0.05, {x: s * (DOOR_W / 2 + 0.03), z: 0.0, ...tm}); g.box(DOOR_W + 0.13, 0.08, WALL + 0.05, {y: DOOR_H, ...tm}); g.box(DOOR_W, WALL_H - HEAD, WALL, {y: HEAD, m: 'steel'});
           gl.quad(DOOR_W, HEAD - DOOR_H - 0.08, {x, y: (HEAD + DOOR_H + 0.08) / 2, c: '#dfe9ee'}); g.box(DOOR_W - 0.02, 0.006, WALL, {m: 'chrome', rough: 0.5});
           for (const z of [0.72, -0.62]) { g.box(1.9, 0.012, 0.95, {z, r: 0.004, m: 'carpet', c: '#1f2022'}); for (const s of [-1, 1]) g.box(1.94, 0.013, 0.02, {z: z + s * 0.48, r: 0.003, m: 'rubber'}); }
-          if (main) { g.box(0.21, 0.29, 0.008, {x: 1.24, y: 1.42, z: t + 0.03, m: 'steel'}); g.quad(0.2, 0.28, {x: 1.24, y: 1.565, z: t + 0.0345, uv: SIGN.hours, rough: 0.4}); }
-          else {
-            g.box(0.52, 0.52, 0.07, {y: 2.94, z: 0.6, m: 'steel'}); g.quad(0.47, 0.47, {y: 3.2, z: 0.636, uv: SIGN.b, glow: run.empty ? 0.35 : 1.9});
-            if (run.empty) { g.box(DOOR_W + 0.1, HEAD, 0.02, {z: -0.12, r: 0, m: 'matte', c: '#0b0c0d'}); g.box(1.0, 0.84, 0.012, {x: -2.05, y: 1.1, z: t + 0.026, r: 0.002, m: 'paper'}); g.quad(0.98, 0.817, {x: -2.05, y: 1.52, z: t + 0.0325, uv: SIGN.letB, rough: 0.7}); }
-            else { g.box(0.72, 0.18, 0.02, {x: -2.05, y: 1.5, z: t + 0.03, m: 'steel'}); g.quad(0.7, 0.166, {x: -2.05, y: 1.59, z: t + 0.041, uv: kindOf(run.a) === 'storage' ? SIGN.crew : SIGN.hours, c: '#dddddd', rough: 0.5}); }
-          }
+          g.box(0.21, 0.29, 0.008, {x: 1.24, y: 1.42, z: t + 0.03, m: 'steel'}); g.quad(0.2, 0.28, {x: 1.24, y: 1.565, z: t + 0.0345, uv: SIGN.hours, rough: 0.4});
           // Down-lights in the soffit over the entrance.
-          g.box(3.4, 0.06, 0.62, {y: 2.91, z: 0.36, m: 'steel'}); for (const q of [-1.2, -0.4, 0.4, 1.2]) { g.disc(0.045, 0.045, {x: q, y: 2.909, z: 0.34, rx: H, c: '#ffe0b4', glow: run.empty ? 0.2 : 6, seg: 14}); if (!run.empty) T.glows.push([x + q, 2.87, 0.34, 0.3, '#ffc98a', 0.22]); } g.pop();
+          g.box(3.4, 0.06, 0.62, {y: 2.91, z: 0.36, m: 'steel'}); for (const q of [-1.2, -0.4, 0.4, 1.2]) { g.disc(0.045, 0.045, {x: q, y: 2.909, z: 0.34, rx: H, c: '#ffe0b4', glow: 6, seg: 14}); T.glows.push([x + q, 2.87, 0.34, 0.3, '#ffc98a', 0.22]); } g.pop();
         }
       }
     }
     // Units nobody rents yet: rolled-down shutters.
     for (let cx = L.GRID.minX; cx <= L.GRID.maxX; cx++) {
-      if (L.moduleAt(state, cx, 0) || (empty && cx * CELL === LOT.x)) continue;
+      if (L.moduleAt(state, cx, 0) || (empty && cx === LOT.cx)) continue;
       const x = cx * CELL;
       for (let i = 0; i < 29; i++) g.box(5.62, 0.098, 0.03, {x, y: 0.09 + i * 0.1, z: 0.0, r: 0.012, skip: ['back', 'left', 'right'], m: 'chrome', c: '#6c6f72', rough: 0.52, metal: 0.75}); g.box(5.62, 0.09, 0.05, {x, z: 0.005, m: 'steel'}); g.box(6, 0.24, 0.24, {x, y: 2.96, z: 0.03, m: 'steel'});
       for (const s of [-1, 1]) g.box(0.2, WALL_H, 0.2, {x: x + s * 2.9, z: 0.02, m: 'steel', c: '#232427'}); g.box(0.14, 0.05, 0.05, {x, y: 0.1, z: 0.035, m: 'chrome'});
       g.box(1.0, 0.72, 0.012, {x: x - 0.6, y: 1.22, z: 0.026, r: 0.002, m: 'paper'}); g.quad(0.98, 0.7, {x: x - 0.6, y: 1.58, z: 0.0325, uv: SIGN.let, rough: 0.7});
       g.box(0.34, 0.34, 0.02, {x: x + 2.9, y: 2.0, z: 0.125, m: 'steel'}); g.quad(0.32, 0.32, {x: x + 2.9, y: 2.17, z: 0.1355, uv: SIGN[`bay${cx + 2}`], c: '#cccccc'});
     }
+    // The strip between building B and the next unit.
+    if (mine || empty) { const x = (LOT.x1 + 9) / 2, wide = 9 - LOT.x1; g.box(wide, WALL_H, 0.12, {x, z: -0.02, r: 0, m: 'plaster', c: '#5f605f'}); g.box(wide, 0.14, 0.03, {x, z: 0.05, m: 'steel'}); g.box(1.24, 1.84, 0.09, {x, y: 0.78, z: 0.07, m: 'steel'}); g.quad(1.16, 1.76, {x, y: 1.7, z: 0.1155, uv: SIGN.ad0, glow: 1.5}); }
     for (const s of [-1, 1]) { const x = s * 16.5; g.box(3, WALL_H, 0.12, {x, z: -0.02, r: 0, m: 'plaster', c: '#5f605f'}); g.box(3, 0.14, 0.03, {x, z: 0.05, m: 'steel'}); g.box(1.24, 1.84, 0.09, {x, y: 0.78, z: 0.07, m: 'steel'}); g.quad(1.16, 1.76, {x, y: 1.7, z: 0.1155, uv: SIGN[s < 0 ? 'ad0' : 'ad1'], glow: 1.5}); }
     add(shop, f.build(), 'floor'); add(shop, w.build(), 'walls', {wall: true}); add(shop, g.build(), 'trim', {wall: true}); add(shop, top.build(), 'ceiling'); if (gl.count) add(shop, gl.build(), 'windows', {mat: glassMat, order: 3});
     T.trim = tm;

@@ -14,6 +14,7 @@ import {createLight} from './light.js';
 import {createSky} from './sky.js';
 import {createStation} from './station.js';
 import {createFixtures, fixtureMatrix} from './fixtures.js';
+import {PRODUCT} from '../data/products.js';
 import {createTill} from './till.js';
 import {createContents} from './contents.js';
 import {createCrowd} from './people.js';
@@ -31,7 +32,7 @@ const LEVELS = {low: {build: 0, shadow: 0, stars: 0.4, glow: false, aniso: 1, ca
 const DRAW = [[/^body:|^prop:/, -9], [/^(stock:|cards|slabs|cartons|carried|tags)/, -8], [/^furn:/, -7], [/^(walls|trim)$/, -3], [/^(floor|ceiling)$/, -2], [/^(concourse|overhead)$/, -1], [/^ringDeck$/, 1], [/^(globe|moons)$/, 8], [/^sky$/, 9], [/^stars$/, 10]];
 
 // Behind the counter: everything on it, the drawer, the reader and the visitor's face in one frame.
-const VIEW = {eye: [0, 1.66, -0.86], look: [0, 1.16, 0.2]}, SEAT = 0;
+const VIEW = {eye: [0.02, 1.74, -0.95], look: [-0.06, 1.06, 0.0]}, SEAT = 0;
 
 export function createWorld({renderer, state, sim, bus, cards, settings = {}}) {
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(settings.fov || 72, 16 / 9, 0.05, 700);
@@ -48,11 +49,11 @@ export function createWorld({renderer, state, sim, bus, cards, settings = {}}) {
   paintAll();
   for (const k in sheets) tex[k] = texture(sheets[k][0], {aniso: 8});
 
-  const light = createLight({renderer, scene, state}), space = createSky(scene), station = createStation(scene, state, cards), fixtures = createFixtures(scene, station.paint), glows = {dirty: true, list: []}, till = createTill({scene, decalTex: tex.decals});
+  const light = createLight({renderer, scene, state}), space = createSky(scene), station = createStation(scene, state, cards), fixtures = createFixtures(scene, station.paint), glows = {dirty: true, list: []}, till = createTill({scene, decalTex: tex.decals, nameOf: (it) => (it.type === 'product' ? PRODUCT[it.id].name : cards.cardInfo((it.ref || it).key).name), counters: () => contents});
   const contents = createContents({scene, state, sim, cards, decalTex: tex.decals, productTex: tex.products, labelTex: tex.labels, glows, moved: () => light.dirty()});
   const makeCrowd = Object.assign((parent) => createCrowd(parent, loaded.people), {people: loaded.people}), crowd = createCrowd(scene, loaded.people, {maxAniso: 8});
   const hand = createHand({camera, state, contents, productTex: tex.products, labelTex: tex.labels, decalTex: tex.decals});
-  const picker = createPicker({state, sim, contents, crowd, station, hand: () => hand.held, dish: () => till.dish});
+  const picker = createPicker({state, sim, contents, crowd, station, hand: () => hand.held, till: () => till});
   const icons = createIcons({renderer, contents, scene, crowd: makeCrowd});
   const shadows = new Sprites(scene, spriteMaterial(tex.sprites, false), {cap: 128, order: 1, name: 'shadows'});
   const lights = new Sprites(scene, spriteMaterial(tex.sprites, true), {cap: 64, order: 5, name: 'glows'});
@@ -93,6 +94,7 @@ export function createWorld({renderer, state, sim, bus, cards, settings = {}}) {
     if (k) { frame.copy(rec.m).multiply(compose(partFrame(TILL.reader), stub)); const h = TILL.reader.key / 2 + 0.003; bracket(frame, k.x - h, k.x + h, k.y - h, k.y + h, 0, 0.011, true); }
     else if (y) { frame.copy(rec.m).multiply(compose(partFrame(TILL.drawer), stub)); bracket(frame, y.x - y.w / 2, y.x + y.w / 2, y.y - y.h / 2, y.y + y.h / 2, 0, 0.018, true); }
     else if (part?.startsWith('tray')) bracket(rec.m, D.x - D.w / 2 - 0.01, D.x + D.w / 2 + 0.01, 1.0, 1.03, D.z - D.d / 2 - 0.01, D.z + D.d / 2 + 0.01);
+    else if (part === 'hand') bracket(rec.m, B.x - 0.13, B.x + 0.13, B.y - 0.11, B.y + 0.1, B.z - 0.08, B.z + 0.1);
   }
   function highlight(hit) {
     ring = null;
@@ -115,7 +117,7 @@ export function createWorld({renderer, state, sim, bus, cards, settings = {}}) {
       const c = state.cartons.find((x) => x.uid === hit.uid);
       if (c) { const y = contents.levelOf(c.uid) * CARTON[1]; bracket(compose({x: c.x, z: c.z, y, ry: c.rot * PI / 2}, frame), -CARTON[0] / 2 - e, CARTON[0] / 2 + e, 0.004, CARTON[1] + e, -CARTON[2] / 2 - e, CARTON[2] / 2 + e); }
     } else if (hit.kind === 'openSign') { const s = station.signAt, face = camera.position.z > 0 ? 1 : -1; bracket(frame.identity(), s.x - s.w / 2 - e, s.x + s.w / 2 + e, s.y - s.h / 2 - e, s.y + s.h / 2 + e, 0, face * (s.z + 0.04), true); }
-    else if (hit.kind === 'lease') bracket(frame.identity(), L.LOT.x - L.DOOR_W / 2, L.LOT.x + L.DOOR_W / 2, 0.02, 2.45, 0, 0.12, true);
+    else if (hit.kind === 'lease') bracket(frame.identity(), L.LOT.front.x - 0.62, L.LOT.front.x + 1.25, 0.02, 2.2, 0, 0.14, true);
     else if (hit.kind === 'dust') { const d = state.dust.find((x) => x.id === hit.uid); if (d) bracket(frame.identity(), d.x - 0.26, d.x + 0.26, 0.012, 0.12, d.z - 0.24, d.z + 0.24); }
   }
 
@@ -144,11 +146,11 @@ export function createWorld({renderer, state, sim, bus, cards, settings = {}}) {
   const gift = (p, offer) => {
     if (offer) return offer.gives?.length ? 'cards' : 'open';
     if (p.anim !== 'pay') return null;
-    for (const c of Object.values(sim?.runtime?.counters || {})) if (c.customerId === p.id) return c.method === 'tap' ? 'card' : c.operator === (sim.me?.() || 'player') ? null : 'chips';
+    for (const c of Object.values(sim?.runtime?.counters || {})) if (c.customerId === p.id) return c.operator === (sim.me?.() || 'player') && till.view?.taken ? null : c.method === 'tap' ? 'card' : 'chips';
     return null;
   };
-  // The three sliding doors: the shop's, building B's, and the one between them.
-  const near = [(p) => Math.abs(p.x) < 1.5 && Math.abs(p.z) < 1.7, (p) => Math.abs(p.x - L.LOT.x) < 1.5 && Math.abs(p.z) < 1.7, (p) => Math.abs(p.x - L.LOT.door.x) < 1.6 && Math.abs(p.z - L.LOT.door.z) < 1.2];
+  // The shop's sliding doors, building B's street door, and the door between the two.
+  const near = [(p) => Math.abs(p.x) < 1.5 && Math.abs(p.z) < 1.7, (p) => Math.abs(p.x - L.LOT.front.x) < 0.95 && Math.abs(p.z) < 1.5, (p) => Math.abs(p.x - L.LOT.door.x) < 1.5 && Math.abs(p.z - L.LOT.door.z) < 0.95];
   const pops = new Map(), mat = new THREE.Matrix4();
   function drawPeople(dt) {
     const door = near.map((f) => f(camera.position));

@@ -1,5 +1,6 @@
 // Stock, furniture, prices, cards and grading: every command, allowed and refused.
 import {test, assert, real, createRng, PRODUCTS, boot, run, rich, good, bad, kit, box, ledger, sound, stub} from './sim-kit.mjs';
+import {LOT} from '../src/core/layout.js';
 
 test('orders, delivery and racks', () => {
   const g = boot(), {sim, state} = g;
@@ -73,7 +74,7 @@ test('furniture: placing, moving, packing with contents, selling', () => {
 test('modules, styles and appeal', () => {
   const g = boot(), {sim, state} = g;
   bad(sim.buyModule(0, 2, 'shop'), /rank/); rich(g, 2, 100); bad(sim.buyModule(0, 2, 'shop'), /costs/); rich(g);
-  bad(sim.buyModule(2, 3, 'shop'), /dock/); bad(sim.buyModule(0, 2, 'disco')); good(sim.buyModule(0, 2, 'storage')); bad(sim.buyModule(0, 2, 'shop'));
+  bad(sim.buyModule(-2, 3, 'shop'), /dock/); bad(sim.buyModule(0, 2, 'disco')); good(sim.buyModule(0, 2, 'storage')); bad(sim.buyModule(0, 2, 'shop'));
   bad(sim.setModuleKind(0, 0, 'storage'), /front/); bad(sim.setModuleKind(2, 2, 'shop')); bad(sim.setModuleKind(0, 2, 'storage'), /already/); good(sim.setModuleKind(0, 2, 'shop'));
   bad(sim.setStyle('wall', 'dusk'), /Buy/); bad(sim.setStyle('floor', 'dusk')); bad(sim.buyStyle('nope')); const was = state.appeal; good(sim.buyStyle('dusk')); bad(sim.buyStyle('dusk'), /own/); good(sim.setStyle('wall', 'dusk')); assert.ok(state.appeal > was);
   state.level = 1; bad(sim.buyStyle('starmap'), /rank/); state.level = 30; state.money = 0; bad(sim.buyStyle('starmap'), /costs/);
@@ -81,16 +82,16 @@ test('modules, styles and appeal', () => {
 });
 
 test('building B', () => {
-  const g = boot(), {sim, state} = g, D = {x: -3, z: -10.55};
-  bad(sim.leaseLot(), /rank/); rich(g, 3, 100); bad(sim.leaseLot(), /costs/); rich(g, 3); bad(sim.buyModule(-1, 0, 'shop'), /building B/i);
-  const far = g.S.nav.path({x: 0, z: 3}, {x: -5, z: -9}); assert.ok(!far, 'closed before the lease');
-  const block = good(sim.place(kit(g, 'case_table'), -2.5, D.z, 1)); bad(sim.leaseLot(), /Move .* door/); assert.equal(state.modules.length, 2); assert.ok(block);
+  const g = boot(), {sim, state} = g, D = LOT.door;
+  bad(sim.leaseLot(), /rank/); rich(g, 3, 100); bad(sim.leaseLot(), /costs/); rich(g, 3); bad(sim.buyModule(1, 0, 'shop'), /building B/i);
+  const far = g.S.nav.path({x: 0, z: 3}, {x: 5, z: -9}); assert.ok(!far, 'closed before the lease');
+  const block = good(sim.place(kit(g, 'case_table'), 2.5, D.z, 3)); bad(sim.leaseLot(), /Move .* door/); assert.equal(state.modules.length, 2); assert.ok(block);
   const f = state.furniture.at(-1); good(sim.pack(f.uid));
   const m = state.money, q = sim.lotQuote(), next = sim.moduleQuote().cost; good(sim.leaseLot()); assert.equal(state.money, m - q.cost); assert.equal(sim.moduleQuote().cost, next, 'the next module costs the same');
   bad(sim.leaseLot(), /already/); assert.deepEqual(state.modules.filter((x) => x.b).map((x) => x.kind), ['storage', 'storage']);
   const len = (a, b) => { const p = g.S.nav.path(a, b); assert.ok(p, 'a way in'); let n = 0, at = a; for (const c of p) { n += Math.hypot(c.x - at.x, c.z - at.z); at = c; } return n; };
-  assert.ok(len({x: -1.5, z: D.z}, {x: -4.5, z: D.z}) < 4, 'straight through the inner door'); assert.ok(len({x: -6, z: 2}, {x: -6, z: -3}) < 7, 'in from the concourse');
-  good(sim.setModuleKind(-1, 0, 'shop')); good(sim.setModuleKind(-1, 0, 'storage')); good(sim.buyModule(-1, 2, 'storage')); assert.equal(state.modules.at(-1).b, true);
+  assert.ok(len({x: 1.5, z: D.z}, {x: 4.5, z: D.z}) < 4, 'straight through the inner door'); assert.ok(len({x: LOT.front.x, z: 1}, {x: LOT.front.x, z: -1.5}) < 30, 'in from the concourse');
+  good(sim.setModuleKind(1, 0, 'shop')); good(sim.setModuleKind(1, 0, 'storage')); good(sim.buyModule(1, 2, 'storage')); assert.equal(state.modules.at(-1).b, true);
   g.S.nav.rebuild?.(); sound?.(g);
 });
 

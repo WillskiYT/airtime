@@ -49,6 +49,8 @@ export const EFFECTS = {
   coin: (v, t, o, r) => clink(v, t, 0.12, r),
   coins: (v, t, o, r) => { for (let i = 0; i < 4; i++) clink(v, t + i * 0.055 * r.near(0.5), 0.12, r); thud(v, t, 180, 0.05, r); },
   ask: (v, t, o, r) => { click(v, t, 1500, 0.1, r); paper(v, t + 0.05, 0.12, 900, 1500, 0.05, r); },
+  drawer: (v, t, o, r) => drawer(v, t, 0.2, r),
+  reader: (v, t, o, r) => { click(v, t, 1500, 0.1, r); thud(v, t + 0.03, 190, 0.05, r); v.tone(t + 0.2, {f: 1320, to: 1320, d: 0.07, g: 0.05}); },
   // The drawer rolls out, the change goes in, the receipt tears off.
   sale: (v, t, o, r) => { drawer(v, t, 0.24, r); clink(v, t + 0.27, 0.09, r); clink(v, t + 0.33, 0.07, r); v.hiss(t + 0.42, {f: 2400, to: 4200, q: 0.9, a: 0.03, d: 0.1, g: 0.08}); if (o.tip) EFFECTS.coins(v, t + 0.6, o, r); },
   wrong: (v, t) => { beep(v, t, 420, 0.09, 0.05); beep(v, t + 0.15, 420, 0.14, 0.05); },

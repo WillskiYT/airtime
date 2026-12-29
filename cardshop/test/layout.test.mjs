@@ -47,25 +47,26 @@ test('wall pieces snap and validate, including on both sides of a divider', () =
   }
   assert.ok(!L.canPlace(s, 'counter', 0, -0.6, 0).ok, 'doorway stays clear');
 });
-test('building B: its own entrance, one door at the back of the left wall, solid elsewhere', () => {
+test('building B: its own entrance, one door at the back of the shared wall, solid elsewhere', () => {
   const s = newGame({seed: 1}), hit = (x, z) => { const p = L.pushOut(L.solids(s), x, z, 0.3); return Math.hypot(p.x - x, p.z - z); }, D = L.LOT.door;
-  assert.ok(!L.dockable(s).some((c) => c.cx < 0), 'the left side is not for docking before the lease');
+  assert.ok(!L.dockable(s).some((c) => c.cx > 0), 'the right side is not for docking before the lease');
   for (const [cx, cz] of L.LOT.start) s.modules.push({cx, cz, kind: 'storage', b: true});
   for (const kind of ['storage', 'shop']) {
     for (const m of s.modules) if (m.b) m.kind = kind;
     const party = L.walls(s).filter((w) => w.party);
     assert.equal(party.length, 2); assert.equal(party.filter((w) => w.gap).length, 1);
-    assert.ok(D.x === -3 && D.z < -9.5 && D.z > -11.5, 'at the back of the left wall');
-    assert.ok(hit(D.x, D.z) < 1e-6, 'inner door is walkable'); assert.ok(hit(L.LOT.x, 0) < 1e-6, 'B entrance is walkable');
+    assert.ok(D.x === 3 && D.z < -9.5 && D.z > -11.5, 'at the back of the shared wall');
+    assert.ok(hit(D.x, D.z) < 1e-6, 'inner door is walkable'); assert.ok(hit(L.LOT.front.x, 0) < 1e-6, 'B entrance is walkable'); assert.ok(hit(7, 0) > 0.1, 'the rest of its front is not');
     for (const z of [-1, -4, -7, -8.5]) assert.ok(hit(D.x, z) > 0.1, `wall at ${z}`);
-    assert.ok(!L.canPlace(s, 'case_table', -2.4, D.z, 1).ok && !L.canPlace(s, 'case_table', -3.7, D.z, 1).ok && !L.canPlace(s, 'counter', L.LOT.x, -0.7, 0).ok, 'doorways stay clear');
+    assert.ok(!L.canPlace(s, 'case_table', 2.4, D.z, 3).ok && !L.canPlace(s, 'case_table', 3.7, D.z, 3).ok && !L.canPlace(s, 'counter', L.LOT.front.x, -0.7, 0).ok, 'doorways stay clear');
   }
-  assert.ok(L.dockable(s).filter((c) => c.cx < 0).every((c) => c.b) && L.dockable(s).some((c) => c.b), 'B grows on its own side');
+  assert.ok(L.zoneAt(s, 6.8, -3) && !L.zoneAt(s, 7.2, -3) && !L.canPlace(s, 'case_table', 7, -3, 1).ok && hit(7, -3) > 0.1, 'B is four metres wide'); assert.ok(!L.dockable(s).some((c) => c.cx > 1), 'B only grows to the back');
+  assert.ok(L.dockable(s).filter((c) => c.cx > 0).every((c) => c.b) && L.dockable(s).some((c) => c.b), 'B grows on its own side');
 });
-test('saves that grew left before building B keep their room', () => {
-  const s = newGame({seed: 1}); s.modules.push({cx: -1, cz: 0, kind: 'shop'});
+test('saves that grew right before building B keep their room', () => {
+  const s = newGame({seed: 1}); s.modules.push({cx: 1, cz: 0, kind: 'shop'});
   assert.ok(L.lotTaken(s) && !L.hasLot(s)); assert.equal(L.walls(s).filter((w) => w.kind === 'divider').length, 0);
-  assert.ok(L.dockable(s).some((c) => c.cx === -1 && c.cz === 1 && !c.b));
+  assert.ok(L.dockable(s).some((c) => c.cx === 1 && c.cz === 1 && !c.b));
 });
 test('save round trip', () => {
   const s = newGame({seed: 5, shopName: 'Nébula & Co'});

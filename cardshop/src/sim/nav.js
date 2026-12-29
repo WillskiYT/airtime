@@ -1,6 +1,6 @@
 // Walking grid for customers and crew. Rebuilt from layout solids whenever furniture or modules change.
 // Cells are blocked when their centre is closer than a body radius to a solid, so any grid path is safe to walk.
-import {solids, zoneAt, pushOut, hasLot, CELL, CONCOURSE, DOOR_W, LOT} from '../core/layout.js';
+import {solids, zoneAt, pushOut, hasLot, room, CONCOURSE, DOOR_W, LOT} from '../core/layout.js';
 
 export const BODY = 0.25;
 const C = 0.2, X0 = -18, Z0 = -24, W = 180, H = 165, N = W * H, EPS = 1e-6;
@@ -29,9 +29,11 @@ export function createNav(state) {
     boxes = solids(state);
     cost.fill(0);
     fill(CONCOURSE.x0 + 0.4, CONCOURSE.x1 - 0.4, BODY, CONCOURSE.z1 - BODY, 1);
-    for (const x of hasLot(state) ? [0, LOT.x] : [0]) fill(x - DOOR_W / 2, x + DOOR_W / 2, -0.01, 0.31, 1);
+    fill(-DOOR_W / 2, DOOR_W / 2, -0.01, 0.31, 1);
+    // The sign by building B's street door asks people to use the main entrance, so it costs a detour's worth.
+    if (hasLot(state)) fill(LOT.front.x - LOT.front.w / 2, LOT.front.x + LOT.front.w / 2, -0.01, 0.31, 40);
     // Stock rooms cost more, so shoppers only cross one when there is no other way.
-    for (const m of state.modules) fill(m.cx * CELL - CELL / 2 - 0.01, m.cx * CELL + CELL / 2 + 0.01, -(m.cz + 1) * CELL - 0.01, -m.cz * CELL, m.kind === 'storage' ? 5 : 1);
+    for (const m of state.modules) { const r = room(m); fill(r.x0 - 0.01, r.x1 + 0.01, r.z0 - 0.01, r.z1, m.kind === 'storage' ? 5 : 1); }
     near = Array.from({length: BW * BH}, () => []);
     for (const b of boxes) {
       fill(b.x0 - BODY, b.x1 + BODY, b.z0 - BODY, b.z1 + BODY, 0);

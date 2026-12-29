@@ -19,7 +19,11 @@ Grounded and realistic. A real card shop that happens to be a rented unit on an 
 
 ## Building B
 
-The unit left of the shop (columns below zero). `leaseLot()` adds modules (-1,0) and (-1,1) with `b: true`, both as stock room. `layout.LOT` holds its entrance (x = -6) and the inner door, near the back of the shop's left wall. Runs between the two buildings are `divider` with `party: true`; only the one at `LOT.link.cz` has a gap. Every gap can sit off centre, so read `run.gap` instead of assuming the middle. Saves from before building B that already grew left keep those modules without `b`, and `lotTaken` is true.
+The unit right of the shop, seen from the concourse: one column, 4 m wide instead of 6 (`layout.room(m)` gives the floor of any module, `len` the length of a wall run). `leaseLot()` adds modules (1,0) and (1,1) with `b: true`, both as stock room. `layout.LOT` holds its street door and the inner door, near the back of the shop's right wall, behind the counter. Runs between the two buildings are `divider` with `party: true`; only the one at `LOT.link.cz` has a gap. Its street door (`LOT.front`) and the inner door are hinged and open by themselves for anyone near. The street door costs extra in the path grid, so visitors use the main entrance. Every gap can sit off centre, so read `run.gap` instead of assuming the middle. Saves from before building B that already grew right keep those modules without `b`, and `lotTaken` is true.
+
+## The till
+
+`register.js` keeps `taken`: a payment is first taken from the customer's hand (`press('hand')`, Space, or simply typing), and only then does `till.js` raise the card reader from its shelf or slide the chip drawer out. Parts can be picked once they have arrived. `TILL` in `furniture.js` holds every position.
 
 ## Rules for every module
 
