@@ -31,10 +31,10 @@ export function installCalendar(S) {
   };
 
   // Footfall in visitors per open minute, split into locals and people off the ship.
-  const HOURS = [0.7, 0.8, 0.95, 1.05, 1.3, 1.35, 1, 0.85, 1, 1.2, 1.1, 0.7];
+  const HOURS = [1, 0.9, 0.95, 1.05, 1.3, 1.35, 1, 0.85, 1, 1.2, 1.1, 0.7];
   S.dayVisitors = () => {
     const looks = 1 + 0.35 * (1 - Math.exp(-state.appeal / 50)), range = Math.min(1, S.stockedCats().size / Math.min(9, 1 + state.level * 0.45));
-    return (46 + 4.4 * (state.level - 1)) * looks * (0.72 + 0.28 * range) * state.buzz * (1 + 0.12 * state.moves);
+    return (92 + 2.8 * (state.level - 1)) * looks * (0.86 + 0.14 * range) * state.buzz * (1 + 0.12 * state.moves);
   };
   S.footfall = () => {
     const m = state.minute - OPEN_AT, hour = HOURS[Math.max(0, Math.min(11, Math.floor(m / 60)))], base = S.dayVisitors();

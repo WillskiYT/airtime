@@ -169,3 +169,12 @@ test('visitors leave reviews that fit their visit', () => {
   assert.ok(new Set(l.map((r) => r.text)).size > l.length / 3, 'they do not all say the same');
   assert.equal(reload(g).state.reviews.length, l.length);
 });
+
+test('a new shop is not a dead one: steady visitors from the first day, and a bad day does not empty it', () => {
+  const counts = [1, 2, 3, 4, 5, 6, 7, 8].map((seed) => {
+    const g = boot({seed}), {sim, state} = g; let came = 0; const spawn = g.S.spawn; g.S.spawn = (...a) => { came++; return spawn(...a); };
+    assert.ok(g.S.dayVisitors() >= 75, `${g.S.dayVisitors()} on day one`); for (let i = 0; i < 40; i++) g.S.mood(-0.1); assert.ok(g.S.dayVisitors() >= 63, `${g.S.dayVisitors()} after a run of bad days`); state.buzz = 1;
+    good(sim.setOpen(true)); for (let i = 0; i < 2400; i++) sim.tick(0.05); return came;
+  });
+  assert.ok(counts.reduce((a, b) => a + b) / 8 >= 11, `came in the first two minutes: ${counts}`);
+});

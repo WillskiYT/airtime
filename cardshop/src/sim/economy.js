@@ -49,7 +49,7 @@ export function installEconomy(S) {
   S.logTurnedAway = () => { S.today().turnedAway++; S.logWalkout('crowd'); };
   S.logServed = () => { S.today().served++; };
   // Word of mouth: 1 is normal. It follows how many visitors leave satisfied and never falls far enough to kill a shop.
-  S.mood = (d) => { state.buzz = Math.max(0.65, Math.min(1.25, state.buzz + d)); };
+  S.mood = (d) => { state.buzz = Math.max(0.85, Math.min(1.25, state.buzz + d)); };
 
   // Ranks ------------------------------------------------------------------------------------------
   const unlocksAt = (n) => [

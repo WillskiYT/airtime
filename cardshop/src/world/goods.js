@@ -6,11 +6,11 @@ const K = 10, STEP = 1 / 120, MOST = 8, THIN = 0.007;                         //
 const GRIP = 0.45, SLIP = 0;
 
 // How a visitor lets go of something: dice() gives 0 to 1. Packs go down side by side like books, their edge to the cashier, but in
-// a hurry, so some stand, some lean on a neighbour and some go over and take the next one with them. Boxes only land a little crooked.
+// a hurry, so most go over or lean on a neighbour and only a few stay standing. Boxes only land a little crooked.
 export function letGo(dice, {pack = false, flat = false} = {}) {
-  const both = (k) => (dice() * 2 - 1) * k, hurry = pack ? dice() : 0;
+  const both = (k) => (dice() * 2 - 1) * k, hurry = pack ? 0.08 + 0.92 * dice() : 0;
   if (!pack) return {turn: both(flat ? 0.4 : 0.22), lean: 0, roll: 0, dx: both(0.012), dz: both(0.012), drop: 0.025 + dice() * 0.02, push: [both(0.05), 0, both(0.05)], spin: [0, 0, 0]};
-  return {turn: Math.PI / 2 + both(0.28), lean: both(0.08 + 0.42 * hurry), roll: both(0.05 + 0.16 * hurry), dx: both(0.008), dz: both(0.022), drop: 0.02 + 0.05 * hurry, push: [both(0.12 + 0.4 * hurry), 0, both(0.12)], spin: [both(2.5 * hurry), both(1), both(0.6 * hurry)]};
+  return {turn: Math.PI / 2 + both(0.28), lean: both(0.03 + 0.4 * hurry), roll: both(0.03 + 0.16 * hurry), dx: both(0.008), dz: both(0.022), drop: 0.02 + 0.05 * hurry, push: [both(0.04 + 0.45 * hurry), 0, both(0.12)], spin: [both(2.5 * hurry), both(1), both(0.6 * hurry)]};
 }
 export function createGoods({x0, x1, z0, z1, onKnock = null}) {
   const world = new World({gravity: new Vec3(0, -9.8 * K, 0), allowSleep: true}), item = new Material('item'), top = new Material('top'), side = new Material('side'), bodies = new Map();

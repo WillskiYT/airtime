@@ -36,7 +36,7 @@ export function installCustomers(S) {
 
   // Arrivals ---------------------------------------------------------------------------------------
   // A shop worth looking at holds a few more people before it feels crowded.
-  S.capacity = () => Math.min(MAX_PEOPLE, 7 + 2 * state.modules.filter((m) => m.kind === 'shop').length + Math.floor(state.level / 6) + Math.min(4, Math.floor(state.appeal / 12)));
+  S.capacity = () => Math.min(MAX_PEOPLE, 9 + 2 * state.modules.filter((m) => m.kind === 'shop').length + Math.floor(state.level / 6) + Math.min(4, Math.floor(state.appeal / 12)));
   const shipToday = () => S.shipOn(state.day);
   function look(kind) {
     const species = rng.weighted(SPECIES_WEIGHTS);

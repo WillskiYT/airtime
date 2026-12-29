@@ -259,12 +259,14 @@ export function createContents({scene, state, sim, cards, decalTex, productTex, 
   // Checkout: the visitor sets their goods down one by one, packs on their feet, and each scanned one hops into the bag ----
   const tills = new Map(), spot_ = new THREE.Vector3(), turn_ = new THREE.Quaternion(), into = new THREE.Vector3(TILL.bag.x, 1.09, TILL.bag.z), upright = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), PI);
   const TOP = 1.002, G = TILL.goods;
-  const sizeOf = (it) => (it.type === 'product' ? PRODUCT[it.id].size : [CW, CH, (it.ref || it).grade ? 0.012 : 0.004]);
+  // A pack's shelf size leaves room for a full, puffy bag. Seen from the side on the counter it is as slim as a real one.
+  const slim = (p) => (p.cat === 'pack' ? [p.size[0], p.size[1], 0.014] : p.size);
+  const sizeOf = (it) => (it.type === 'product' ? slim(PRODUCT[it.id]) : [CW, CH, (it.ref || it).grade ? 0.012 : 0.004]);
   // Big things go to the back, packs stand in front, and nothing is put on something else while there is room on the counter.
   function arrange(items) {
     const out = items.map((it) => {
       const p = it.type === 'product' ? PRODUCT[it.id] : null, flat = !p || LIES.has(p.cat), [w, h, d] = sizeOf(it), deep = flat ? h : d;
-      if (p?.cat === 'pack') return {w: d, tall: h, deep: w, flat: false, beside: 0.026, bad: true, front: true};      // on edge, like books
+      if (p?.cat === 'pack') return {w: d, tall: h, deep: w, flat: false, beside: 0.03, bad: true, front: true};      // on edge, like books
       return {w, tall: flat ? d : h, deep, flat, beside: 0.012, bad: p && !flat && p.cat === 'plush', front: w * deep < 0.012};
     }), done = [];
     for (const a of [...out].sort((p, q) => p.front - q.front || q.w * q.deep - p.w * p.deep)) {
@@ -294,7 +296,7 @@ export function createContents({scene, state, sim, cards, decalTex, productTex, 
     const p = r.it.type === 'product' ? PRODUCT[r.it.id] : null;
     r.m.compose(r.at, r.q, spot_.setScalar(s));
     const m = M().copy(rec.m).multiply(r.m).multiply(one.makeTranslation(0, -r.size[1] / 2, 0));
-    if (p) m.multiply(scaleOf(p));
+    if (p) m.multiply(two.makeScale(...r.size));
     if (!r.hs) r.hs = p ? [stockPool(p.cat).add(m, {cell: productCell(p.id), color: colourOf(p)})] : addCard(r.it.ref || r.it, m);
     else if (p) stockPool(p.cat).set(r.hs[0], m);
     else r.hs.forEach((h, i) => h.pool.set(h, i ? m : M().copy(m).multiply(two.makeScale(CW, CH, 1))));
