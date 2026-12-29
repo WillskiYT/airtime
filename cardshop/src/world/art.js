@@ -110,7 +110,7 @@ export const LOOK = {
   binder_crew: ['#6b3a24', '#d9b98f', '#2c160c', 'hide'], binder_captain: ['#1c2836', '#d9bb78', '#0c1219', 'hide', 'foil'],
   comic_drift: ['#3a5b96', '#d9792f', '#0f1830', 'drift'], comic_tide: ['#4a6a74', '#e0c08a', '#0c181d', 'tide'],
   game_dock: ['#4b6b78', '#e0a040', '#10181d', 'dock'], game_salvage: ['#8a4f2b', '#e8b26a', '#1d110b', 'salvage'], game_council: ['#5a2f48', '#d9b46a', '#160b13', 'council'],
-  plush_a: ['#6f8fa3', '#e9e2d2', '#24343f', 'star'], plush_b: ['#8f6a63', '#e9e2d2', '#3a2623', 'star'],
+  plush_a: ['#70787d', '#e9e2d2', '#24343f', 'star'], plush_b: ['#80705f', '#e9e2d2', '#3a2623', 'star'],
   fig_a: ['#2f5a58', '#d8d2c2', '#0f1e1e', 'orbit'], fig_b: ['#7a5a26', '#efe2bd', '#1c1408', 'chart'],
   bulk_s: ['#2f4a46', '#d9bb78', '#152220', 'tin'], bulk_l: ['#8a6a48', '#2a1c10', '#4a3420', 'crate'],
 };
@@ -207,6 +207,12 @@ export function paintProducts(cv, cards) {
   });
 }
 
+// The seal pup from the side, for the label on its carton.
+function seal(g, w, h, [fur, pale]) {
+  const at = (x, y) => [x * w, y * h], blob = (c, x, y, rx, ry, a = 0) => { g.fillStyle = c; g.beginPath(); g.ellipse(...at(x, y), rx * w, ry * h, a, 0, 7); g.fill(); };
+  g.fillStyle = fur; g.beginPath(); g.moveTo(...at(0.02, 0.9)); g.bezierCurveTo(...at(0.22, 0.68), ...at(0.44, 0.62), ...at(0.52, 0.3)); g.lineTo(...at(0.88, 0.36)); g.bezierCurveTo(...at(0.96, 0.62), ...at(0.94, 0.8), ...at(0.8, 0.93)); g.lineTo(...at(0.12, 0.95)); g.closePath(); g.fill();
+  blob(pale, 0.82, 0.64, 0.1, 0.23, -0.1); blob(fur, 0.7, 0.25, 0.2, 0.19); blob(pale, 0.87, 0.31, 0.09, 0.07); blob('#111', 0.945, 0.265, 0.03, 0.024); blob('#111', 0.775, 0.21, 0.024, 0.026); g.globalAlpha = 0.35; blob('#111', 0.62, 0.9, 0.16, 0.05, 0.25); g.globalAlpha = 1;
+}
 // Shipping labels: one square per product, last cell = furniture kit. Photo of the goods, name in large print, barcode.
 export function paintLabels(cv, cards) {
   const g = cv.getContext('2d'), S = cv.width / COLS;
@@ -219,7 +225,7 @@ export function paintLabels(cv, cards) {
   };
   PRODUCTS.forEach((p, i) => slip(i, p.name, `Qty ${p.carton}`, () => {
     const [w, h] = p.size, k = Math.min(S * 0.8 / w, S * 0.42 / h); g.save(); g.translate(S / 2 - w * k / 2, S * 0.37 - h * k / 2);
-    if (p.cat === 'plush') { const [a] = look(p.id), r = h * k; g.fillStyle = a; g.beginPath(); g.ellipse(w * k / 2, r * 0.62, r * 0.4, r * 0.36, 0, 0, 7); g.arc(w * k / 2, r * 0.3, r * 0.27, 0, 7); g.fill(); for (const s of [-1, 1]) circle(g, w * k / 2 + s * r * 0.1, r * 0.28, r * 0.028, '#111'); } else paintFront(g, p.id, w * k, h * k, cards);
+    if (p.cat === 'plush') { seal(g, w * k, h * k, look(p.id)); } else paintFront(g, p.id, w * k, h * k, cards);
     g.restore();
   }));
   slip(KIT, 'Shop fitting kit', 'Assembly', () => { g.strokeStyle = '#17181a'; g.lineWidth = S * 0.014; for (const y of [0.24, 0.36, 0.48]) { g.beginPath(); g.moveTo(S * 0.3, S * y); g.lineTo(S * 0.7, S * y); g.stroke(); } for (const x of [0.3, 0.7]) { g.beginPath(); g.moveTo(S * x, S * 0.19); g.lineTo(S * x, S * 0.56); g.stroke(); } });

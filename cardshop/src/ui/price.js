@@ -51,13 +51,13 @@ export function createPrice(env) {
     const at = (c) => clamp((c / f.base - LO) / (HI - LO), 0, 1), y = (p) => 100 - p * 84;
     const pts = [...Array(N + 1)].map((_, i) => `${(i / N * 100).toFixed(2)} ${y(chance(f, f.base * (LO + (HI - LO) * i / N))).toFixed(2)}`).join('L');
     const drag = (e) => { const r = e.currentTarget.getBoundingClientRect(); set(f.base * (LO + (HI - LO) * clamp((e.clientX - r.left) / r.width, 0, 1))); env.audio.play('detent', {v: at(price)}); };
-    const x = at(price) * 100, mark = (c, label) => { const p = at(c) * 100; return h('span.mk', {class: p > 72 ? 'flip' : '', style: {left: `${p}%`}}, label); };
+    const x = at(price) * 100, mark = (c, label, low = '') => { const p = at(c) * 100; return h('span.mk', {class: (p > 72 ? 'flip ' : '') + low, style: {left: `${p}%`}}, h('span', null, label)); };
     return h('div.hh-curve', {
       onpointerdown: (e) => { dragging = true; try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* synthetic pointers have no capture */ } drag(e); },
       onpointermove: (e) => { if (dragging) drag(e); }, onpointerup: () => { dragging = false; }, onpointercancel: () => { dragging = false; }, title: 'Drag to change the price',
     }, h('span', {html: `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path class="area" d="M0 100L${pts}L100 100z"/><path class="line" d="M${pts}"/></svg>`}),
-    f.cost > 0 && f.cost / f.base > LO && mark(f.cost, 'Cost'), mark(f.base, 'Market'), Math.abs(at(top) - at(f.base)) > 0.09 && mark(top, 'Best earner'),
-    h('span.stem', {style: {left: `${x}%`, height: `${chance(f, price) * 84}%`}}), h('span.pin', {style: {left: `${x}%`, top: `${y(chance(f, price))}%`}}));
+    f.cost > 0 && f.cost / f.base > LO && mark(f.cost, 'Cost'), mark(f.base, 'Market', 'foot'), Math.abs(at(top) - at(f.base)) > 0.09 && mark(top, 'Best earner'),
+    h('span.stem', {style: {left: `${x}%`, height: `${chance(f, price) * 84}%`}}), h('span.grip', {style: {left: `${x}%`, top: `${y(chance(f, price))}%`}}));
   }
 
   function pane() {

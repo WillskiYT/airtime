@@ -42,6 +42,7 @@ export function paintDecals(cv, cards) {
   for (const v of CHIPS) at(`chip:${v}`, (w, h) => { const [bg, fg] = CHIP_LOOK[v]; g.fillStyle = bg; g.fillRect(0, 0, w, h); g.strokeStyle = fg; g.lineWidth = 3; if (v >= 500) g.strokeRect(7, 7, w - 14, h - 14); else { g.beginPath(); g.arc(w / 2, h / 2, w * 0.4, 0, 7); g.stroke(); } text(v >= 100 ? String(v / 100) : `${v}c`, w / 2, h * 0.54, w * 0.7, v >= 500 ? 44 : 40, fg); g.fillStyle = 'rgba(0,0,0,.5)'; g.fillRect(0, 0, w, h); });
   at('dial', (w, h) => { g.fillStyle = '#26282b'; g.fillRect(0, 0, w, h); g.translate(w / 2, h / 2); for (let i = 0; i < 40; i++) { g.rotate(Math.PI / 20); g.fillStyle = '#d9d7d1'; g.fillRect(-1, -46, 2, i % 5 ? 6 : 12); } });
   at('plate', (w, h) => { g.fillStyle = '#a8874e'; g.fillRect(0, 0, w, h); text('Far Survey', w / 2, h * 0.38, w * 0.8, 30, '#1b1509'); text('Cast bronze', w / 2, h * 0.7, w * 0.8, 17, '#3a2d12', {weight: 400}); });
-  at('swatch', (w, h) => sky(w, h, '#0d2430', '#2a6a80'));
+  // Back of the fish tank: light falling through deep water.
+  at('swatch', (w, h) => { sky(w, h, '#3d8ba0', '#04121b'); g.globalAlpha = 0.09; g.fillStyle = '#d8f4ff'; for (const [x, s, t] of [[0.12, 0.05, 0.16], [0.34, 0.03, 0.1], [0.52, 0.07, 0.2], [0.8, 0.04, 0.13]]) { g.beginPath(); g.moveTo(w * x, 0); g.lineTo(w * (x + s), 0); g.lineTo(w * (x + s + t), h * 0.8); g.lineTo(w * (x + t * 0.5), h * 0.8); g.closePath(); g.fill(); } g.globalAlpha = 1; });
   g.fillStyle = '#ffffff'; g.fillRect(1900, 960, 148, 64);
 }

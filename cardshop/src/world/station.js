@@ -19,7 +19,7 @@ export function createStation(scene, state, cards) {
   const conc = new THREE.Group(), shop = new THREE.Group(), T = {glows: []}; conc.name = 'concourse'; shop.name = 'shop'; scene.add(conc, shop);
   const add = (parent, geo, name, {mat = paint, order = 0, cast = false, wall = false} = {}) => { const m = new THREE.Mesh(geo, mat); m.name = name; if (mat === paint) m.userData.raw = geo; fine(m); m.renderOrder = order; m.matrixAutoUpdate = false; if (cast) casts(m); if (wall) m.layers.enable(WALLS); parent.add(m); return m; };
   // On the low setting light is worked out per corner, so big surfaces need more corners. The ceiling has the tightest pools of light.
-  function fine(m) { const raw = m.userData.raw; if (raw) m.geometry = LEVEL.now === 0 ? (raw.userData.cut ||= split(raw, m.name === 'ceiling' ? 1.1 : 1.6)) : raw; }
+  function fine(m) { const raw = m.userData.raw; if (raw) m.geometry = LEVEL.now === 0 ? (raw.userData.cut ||= split(raw, m.name === 'ceiling' ? 0.45 : 1.6)) : raw; }
   const wipe = (g) => { for (const c of [...g.children]) { g.remove(c); c.geometry.dispose(); c.userData.raw?.dispose(); c.userData.raw?.userData.cut?.dispose(); } };
   const flat = (g, x, y, z, w, d, o) => g.quad(w, d, {x, y, z, rx: -H, ...o});
 

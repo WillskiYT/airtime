@@ -44,7 +44,7 @@ function tagSheet() {
 
 export function createContents({scene, state, sim, cards, decalTex, productTex, labelTex, glows, moved = () => {}}) {
   const mats = {
-    body: surface({map: decalTex, furniture: true}), glass: surface({glass: true, opacity: 0.045, roughness: 0.05}), jelly: surface({bob: true}),
+    body: surface({map: decalTex, furniture: true}), glass: surface({glass: true, opacity: 0.045, roughness: 0.05}), jelly: surface({bob: true, transparent: true, opacity: 0.58, depthWrite: false}),
     goods: surface({map: productTex, cell: true, inShelf: true}), label: surface({map: labelTex, cell: true, inShelf: true}),
     outline: surface({map: productTex, cell: true, transparent: true, opacity: 0.32, depthWrite: false}),
     aura: new THREE.MeshBasicMaterial({color: '#ffffff', transparent: true, opacity: 0.9, depthWrite: false}),

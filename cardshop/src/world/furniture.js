@@ -68,7 +68,9 @@ export const TRAYS = CHIPS.map((v, i) => { const big = v >= 500, n = big ? 5 : 6
 // Turns a counter part's own frame (x right, y up the slope, z out of it) into counter space.
 export const partFrame = (p) => ({x: p.x, y: p.y + Math.sin(p.tilt) * p.d / 2, z: p.z, ry: PI, rx: -(H - p.tilt)});
 
-export const MODELS = {
+export // Packing tape over the seam of a storage carton, folded a little way down the front.
+const tape = (g, x, y, d, drop) => { const o = {m: 'gloss', c: '#8f6d45', rough: 0.3}; g.quad(0.05, d, {x, y: y + 0.0008, rx: -H, ...o}); g.quad(0.05, drop, {x, y: y - drop / 2, z: d / 2 + 0.0008, ...o}); };
+const MODELS = {
   counter(g) {
     g.box(1.66, 0.09, 0.62, {m: 'steel'}); g.box(1.74, 0.85, 0.72, {y: 0.09, z: 0.01, m: 'steel', c: '#202123'});
     for (let i = 0; i < 25; i++) g.box(0.046, 0.8, 0.02, {x: -0.84 + i * 0.07, y: 0.12, z: 0.376, r: 0.002, skip: ['back'], m: 'oak', c: i % 3 ? '#8d6a45' : '#7c5c3b'});
@@ -106,7 +108,7 @@ export const MODELS = {
 
   case_table(g, t) {
     const a = 0.2054;
-    frameLegs(g, 1.34, 0.62, 0.84); g.box(1.24, 0.02, 0.54, {y: 0.2, m: 'oak'}); for (let i = 0; i < 3; i++) g.box(0.36, 0.13, 0.4, {x: (i - 1) * 0.4, y: 0.222, m: 'card'});
+    frameLegs(g, 1.34, 0.62, 0.84); g.box(1.24, 0.02, 0.54, {y: 0.2, m: 'oak'}); for (let i = 0; i < 3; i++) { g.box(0.36, 0.13, 0.4, {x: (i - 1) * 0.4, y: 0.222, m: 'card'}); tape(g, (i - 1) * 0.4, 0.352, 0.4, 0.05); }
     g.within({y: 0.958, rx: a}, () => { g.box(1.4, 0.05, 0.715, {y: -0.052, r: 0.003, m: 'oak'}); g.box(1.34, 0.004, 0.655, {y: -0.003, r: 0, m: 'felt'}); for (const s of [-1, 1]) { g.box(1.4, 0.022, 0.014, {y: -0.004, z: s * 0.35, m: 'steel'}); g.box(0.014, 0.022, 0.714, {x: s * 0.693, y: -0.004, m: 'steel'}); } });
     for (const s of [-1, 1]) g.box(0.03, 0.12, 0.03, {x: s * 0.6, y: 0.82, z: -0.24, ...STEEL});
     for (const s of t.cardSlots) g.within({x: s.x, y: s.y, z: s.z, rx: -s.tilt}, () => { g.box(CW + 0.03, CH + 0.03, 0.003, {y: -0.015, z: -0.002, r: 0.0008, m: 'plastic', c: '#121315'}); g.box(CW + 0.03, 0.008, 0.01, {y: -0.02, z: 0.003, r: 0.001, m: 'chrome'}); });
@@ -153,7 +155,7 @@ export const MODELS = {
     g.box(0.14, 0.09, 0.006, {y: 0.75, m: 'steel'}); g.box(0.12, 0.045, 0.004, {y: 0.77, z: 0.004, r: 0, m: 'paper'}); for (const s of t.seats) chair(g, s);
   },
   bench(g) {
-    frameLegs(g, 1.42, 0.62, 0.74); g.box(1.5, 0.045, 0.7, {y: 0.74, r: 0.003, m: 'ply'}); g.box(1.3, 0.02, 0.5, {y: 0.16, m: 'ply'}); for (const [x, c] of [[-0.42, 0.24], [0.02, 0.2], [0.44, 0.26]]) g.box(0.34, c, 0.36, {x, y: 0.18, m: 'card'});
+    frameLegs(g, 1.42, 0.62, 0.74); g.box(1.5, 0.045, 0.7, {y: 0.74, r: 0.003, m: 'ply'}); g.box(1.3, 0.02, 0.5, {y: 0.16, m: 'ply'}); for (const [x, c] of [[-0.42, 0.24], [0.02, 0.2], [0.44, 0.26]]) { g.box(0.34, c, 0.36, {x, y: 0.18, m: 'card'}); tape(g, x, 0.18 + c, 0.36, 0.07); }
     g.box(0.64, 0.003, 0.4, {x: -0.32, y: 0.785, z: 0.1, r: 0, m: 'rubber', c: '#24303a'}); g.box(1.5, 0.2, 0.018, {y: 0.785, z: -0.33, m: 'ply'});
     // Long card boxes with dividers.
     for (let i = 0; i < 5; i++) { const x = -0.58 + i * 0.29; g.box(0.2, 0.09, 0.012, {x, y: 0.785, z: -0.11, m: 'paper', c: '#d8d4c8'}); g.box(0.2, 0.09, 0.012, {x, y: 0.785, z: -0.3, m: 'paper', c: '#d8d4c8'}); for (const s of [-1, 1]) g.box(0.006, 0.09, 0.2, {x: x + s * 0.098, y: 0.785, z: -0.205, m: 'paper', c: '#d8d4c8'}); for (let k = 0; k < 13; k++) g.box(0.17, 0.094 + (k % 5 === 0 ? 0.016 : 0), 0.004, {x, y: 0.787, z: -0.292 + k * 0.0135, rx: -0.08, r: 0, m: 'paper', c: k % 5 === 0 ? ['#7d2a22', '#26527a', '#2f6a48'][i % 3] : '#c9c6bc'}); }
@@ -235,6 +237,7 @@ for (const s of ['dawn', 'rings', 'abyss', 'fall']) MODELS[`poster_${s}`] = (g) 
 export function jellyGeometry() {
   const g = new Geo();
   for (const [x, y, z, r, c] of [[-0.28, 0.98, 0.02, 0.075, '#d9c4c0'], [0.06, 0.86, 0.06, 0.06, '#e0d6bf'], [0.3, 1.06, 0.0, 0.066, '#bcd4d6'], [-0.05, 1.14, -0.06, 0.045, '#d8c8b4']]) {
+    for (let i = 0; i < 4; i++) { const a = i * PI / 2 + 0.6; g.torus(r * 0.17, r * 0.05, {x: x + Math.sin(a) * r * 0.3, y: y + r * 0.55, z: z + Math.cos(a) * r * 0.3, rx: H, seg: 10, tubeSeg: 5, c: '#b9836f', glow: 0.5}); }
     g.lathe([[r * 0.7, -r * 0.05], [r, r * 0.2], [r * 0.85, r * 0.75], [r * 0.45, r * 1.02], [0, r * 1.1]], 22, {x, y, z, c, glow: 0.62, crease: 1.3, m: 'gloss'}); g.disc(r * 0.72, r * 0.72, {x, y: y + 0.002, z, rx: H, c, glow: 0.4, seg: 16});
     for (let i = 0; i < 9; i++) { const a = i / 9 * PI * 2, l = r * (1.6 + (i % 3) * 0.8); g.tube([[x + Math.sin(a) * r * 0.6, y, z + Math.cos(a) * r * 0.6], [x + Math.sin(a) * r * 0.75, y - l * 0.5, z + Math.cos(a) * r * 0.75], [x + Math.sin(a + 0.4) * r * 0.45, y - l, z + Math.cos(a + 0.4) * r * 0.45]], (t) => 0.0035 - t * 0.0025, {seg: 5, tubeSeg: 4, c, glow: 0.55}); }
   }
